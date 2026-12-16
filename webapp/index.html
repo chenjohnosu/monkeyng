@@ -26,13 +26,14 @@
   .notice { border-left: 4px solid var(--accent); padding: .4rem .8rem; }
   .error { color: #d33; }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-  .logo { display: block; width: 96px; height: 96px; margin: 0 auto .5rem; border-radius: 50%; }
-  .logo + h1 { text-align: center; }
+  .home { display: block; width: 96px; margin: 0 auto .5rem; border-radius: 50%; }
+  .logo { display: block; width: 96px; height: 96px; border-radius: 50%; }
+  .home + h1 { text-align: center; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<img class="logo" src="/logo.jpg" alt="Monkey 4">
+<a class="home" href="https://github.com/chenjohnosu/monkeyng" target="_blank" rel="noopener noreferrer" title="Monkey NG on GitHub"><img class="logo" src="/logo.jpg" alt="Monkey NG on GitHub"></a>
 <h1>Monkey Reports</h1>
 <p id="status" role="status"></p>
 

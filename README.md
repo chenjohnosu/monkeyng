@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="webapp/logo.jpg" alt="Monkey 4: a smiling monkey with round glasses, a red bow tie and a pencil behind its ear" width="256">
+  <img src="docs/images/monkey-round.png" alt="Monkey 4: a smiling monkey with round glasses, a red bow tie and a pencil behind its ear" width="96">
 </p>
 
 # Monkey NG - Document Analysis for Research Teams
