@@ -2,7 +2,10 @@
 // address; point it at the host this user came in on, so it works from any computer.
 function useThisHost(event) {
   const link = event.target instanceof Element ? event.target.closest("a") : null;
-  if (link && link.port === "3100" && link.hash === "#reports") link.hostname = location.hostname;
+  if (link && link.port === "3100" && link.hash === "#reports") {
+    link.protocol = location.protocol;
+    link.hostname = location.hostname;
+  }
 }
 for (const type of ["pointerover", "focusin", "click"]) {
   document.addEventListener(type, useThisHost, true);

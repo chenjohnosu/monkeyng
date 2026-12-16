@@ -252,7 +252,8 @@ async def sync_notes(request: web.Request) -> web.Response:
     repeating it changes nothing.
     """
     account = await _account(request)
-    await request.app[NOTES].sync(account, f"{request.scheme}://{request.host}")
+    scheme = "https" if request.headers.get("X-Forwarded-Proto") == "https" else request.scheme
+    await request.app[NOTES].sync(account, f"{scheme}://{request.host}")
     return web.Response(status=204)
 
 

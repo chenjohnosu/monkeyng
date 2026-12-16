@@ -1,0 +1,33 @@
+# HTTPS in front of Open WebUI (3000) and the report page (3100). Certificates: sudo scripts/admin.py https-request
+# Who may connect is decided by the firewall of the PC: Docker Desktop hides the visitors' addresses from here.
+{
+	admin off
+	auto_https off
+	persist_config off
+	storage file_system /tmp/caddy
+	default_sni {$MONKEY_HOST:localhost}
+	fallback_sni {$MONKEY_HOST:localhost}
+	servers {
+		protocols h1 h2
+		listener_wrappers {
+			http_redirect # an old http:// link to the same port goes on to https://
+			tls
+		}
+	}
+}
+
+(secured) {
+	tls {
+		load /certs
+	}
+}
+
+:3000 {
+	import secured
+	reverse_proxy open-webui:8080
+}
+
+:3100 {
+	import secured
+	reverse_proxy monkey-reports:8090
+}

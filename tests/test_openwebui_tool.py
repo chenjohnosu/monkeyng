@@ -17,7 +17,8 @@ KB2 = {"type": "collection", "id": "kb2", "name": "Survey"}
 
 def _request(name: str = "ann") -> SimpleNamespace:
     """Return a stand-in Open WebUI request of a signed-in user."""
-    headers = {"Authorization": f"Bearer tok-{name}", "host": "team-pc.test:3000"}
+    headers = {"Authorization": f"Bearer tok-{name}", "host": "team-pc.test:3000",
+               "x-forwarded-proto": "https"}
     return SimpleNamespace(headers=headers, cookies={})
 
 
@@ -46,7 +47,7 @@ async def test_an_attached_knowledge_base_becomes_a_job(site: Site, tools: Tools
         )
     assert "J0001" in reply
     assert "position 1" in reply
-    assert "(http://team-pc.test:3100/#reports)" in reply
+    assert "(https://team-pc.test:3100/#reports)" in reply
     assert events[-1]["type"] == "status"
     assert events[-1]["data"]["done"] is True
     assert "J0001" in events[-1]["data"]["description"]

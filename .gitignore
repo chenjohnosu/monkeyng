@@ -36,6 +36,7 @@ htmlcov/
 .tox/
 
 # Environment & secrets
+certs/
 .env
 .env.*
 !.env.example

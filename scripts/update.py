@@ -19,13 +19,14 @@ from collections.abc import Sequence
 from pathlib import Path
 
 if __package__:
-    from scripts import backup
+    from scripts import backup, certificates
 else:
     import backup  # type: ignore[import-not-found, no-redef]
+    import certificates  # type: ignore[import-not-found, no-redef]
 
 REPO = Path(__file__).resolve().parent.parent
 IMAGE, PREVIOUS = "monkeyng-open-webui:latest", "monkeyng-open-webui:previous"
-SERVICES = ("monkey-gateway", "monkey-webui", "monkey-reports")
+SERVICES = ("monkey-gateway", "monkey-webui", "monkey-reports", "monkey-https")
 HEALTH_WAIT_S = 300.0
 
 _ACTIVE_JOBS = (
@@ -109,6 +110,7 @@ def wait_healthy() -> None:
 def update(backup_folder: Path) -> None:
     """Back up, build, restart and check."""
     version = code_version()
+    certificate, _ = certificates.status()  # without one the pages would not open
     check_quiet()
     if _exists("image", IMAGE) and _exists("volume", f"{backup.PROJECT}_open-webui-data"):
         print(f"Backed up to {backup.create(backup_folder, label='before-update')}")
@@ -121,7 +123,7 @@ def update(backup_folder: Path) -> None:
     check_quiet()  # a report may have started during the build
     subprocess.run(["docker", "compose", "up", "-d", "--no-build"], cwd=REPO, check=True)
     wait_healthy()
-    print(f"Running version {version}.")
+    print(f"Running version {version}.\nCertificate: {certificate}.")
     if stale := _output("docker", "exec", "monkey-webui", "python", "-c", _STALE_CODE).split():
         print(f"Now run sudo scripts/admin.py setup: {' and '.join(stale)} must be installed in Open WebUI.")
 
@@ -149,7 +151,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             rollback()
         else:
             update(options.backup_to)
-    except (UpdateError, backup.BackupError, OSError, subprocess.CalledProcessError) as exc:
+    except (UpdateError, backup.BackupError, certificates.CertificateError, OSError, subprocess.CalledProcessError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 0

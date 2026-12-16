@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from scripts import backup, update
+from scripts import backup, certificates, update
 
 
 class Docker:
@@ -53,6 +53,7 @@ def _use(monkeypatch: pytest.MonkeyPatch, docker: Docker) -> Docker:
         return folder / "b.tar.gz"
 
     monkeypatch.setattr(backup, "create", create)
+    monkeypatch.setattr(certificates, "status", lambda: ("test certificate", 90))
     return docker
 
 
@@ -88,3 +89,14 @@ def test_rollback_uses_the_previous_image_without_building(monkeypatch: pytest.M
     assert update.main(["--rollback"]) == 0
     assert docker.ran(f"docker tag {update.PREVIOUS} {update.IMAGE}")
     assert docker.ran("docker compose up") and not docker.ran("docker compose build")
+
+
+def test_needs_a_certificate_first(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    docker = _use(monkeypatch, Docker())
+
+    def missing() -> tuple[str, int]:
+        raise certificates.CertificateError("There is no certificate yet.")
+
+    monkeypatch.setattr(certificates, "status", missing)
+    assert update.main(["--backup-to", str(tmp_path)]) == 1
+    assert "BACKUP" not in docker.commands and not docker.ran("docker compose")

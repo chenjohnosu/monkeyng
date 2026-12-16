@@ -56,13 +56,14 @@ def _login_token(request: Any) -> str:
 
 def _page_link(request: Any) -> str:
     """Return the report page's address on the host the user came in on."""
-    host = "localhost"
+    host, scheme = "localhost", "https"
     if request is not None:
+        scheme = str(request.headers.get("x-forwarded-proto") or "http").split(",")[0].strip()
         raw = str(request.headers.get("host") or "")
         parsed = urlsplit("//" + raw).hostname if raw else None
         if parsed:
             host = parsed
-    return f"http://{host}:3100/#reports"
+    return f"{scheme}://{host}:3100/#reports"
 
 
 def _attached(files: list[dict[str, Any]] | None) -> tuple[list[str], list[str]]:

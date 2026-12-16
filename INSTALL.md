@@ -6,9 +6,10 @@ For the team's own guide, see [docs/user_guide](docs/user_guide/).
 | Part | Where it runs | Address |
 | --- | --- | --- |
 | Ollama (the language model) | Windows | port 11434 |
-| `monkey-webui` (Open WebUI: chat, documents, accounts) | Docker in WSL | `http://<pc-name>:3000` |
-| `monkey-reports` (report page and jobs) | Docker in WSL | `http://<pc-name>:3100` |
+| `monkey-webui` (Open WebUI: chat, documents, accounts) | Docker in WSL | `https://<pc-name>:3000` |
+| `monkey-reports` (report page and jobs) | Docker in WSL | `https://<pc-name>:3100` |
 | `monkey-gateway` (queue in front of Ollama) | Docker in WSL | internal only |
+| `monkey-https` (encrypts both pages) | Docker in WSL | ports 3000 and 3100 |
 
 Commands marked *PowerShell* run in Windows; all others run in WSL, in the project folder.
 
@@ -35,11 +36,18 @@ Commands marked *PowerShell* run in Windows; all others run in WSL, in the proje
    mkdir -p /mnt/c/Users/<you>/monkeyng-backups
    echo "MONKEY_BACKUP_DIR=/mnt/c/Users/<you>/monkeyng-backups" >> .env
    ```
-5. **Start everything.** The first build downloads several gigabytes.
+5. **HTTPS.** Use the full name that people type in the browser.
+   ```bash
+   echo "MONKEY_HOST=<pc-name>" >> .env
+   sudo scripts/admin.py https-request <pc-name> --subject "/C=US/ST=<state>/O=<organization>"
+   ```
+   This makes the private key and a temporary certificate, so traffic is encrypted from the start, but browsers show a warning. See
+   [HTTPS](#https) for the real certificate.
+6. **Start everything.** The first build downloads several gigabytes.
    ```bash
    sudo scripts/admin.py update
    ```
-6. **Administrator account and settings.**
+7. **Administrator account and settings.**
    ```bash
    sudo scripts/admin.py add-user you@example.com "Your Name" --admin
    sudo scripts/admin.py setup
@@ -47,11 +55,12 @@ Commands marked *PowerShell* run in Windows; all others run in WSL, in the proje
    `setup` turns off sign-up and API keys, connects Open WebUI to the gateway, lets members use knowledge bases and share them with chosen
    colleagues, and installs the chat tool, the "Analysis Running" message, the link to the report page and the Monkey Analyst model. Other settings
    stay as they are. Run it again at any time; `setup --check` only shows what differs.
-7. **Network.** In *PowerShell* as administrator, allow the team's subnet. Traffic is plain HTTP: trusted networks only.
+8. **Network.** In *PowerShell* as administrator, choose who may connect. List only networks you control, separated by commas:
    ```powershell
-   New-NetFirewallRule -DisplayName "monkeyNG" -Direction Inbound -Protocol TCP -LocalPort 3000,3100 -RemoteAddress <subnet> -Action Allow
+   New-NetFirewallRule -DisplayName "monkeyNG" -Direction Inbound -Protocol TCP -LocalPort 3000,3100 -RemoteAddress <network>,<network> -Action Allow
    ```
-8. **Daily backup**, see below. Then add people with `add-user`.
+   Ollama has no login. If no other computer needs it, do not open port 11434 to the network.
+9. **Daily backup**, see below. Then add people with `add-user`.
 
 ## Administer
 
@@ -63,6 +72,7 @@ Everything is done on this PC with `sudo`; no web page is needed.
 | `add-user EMAIL "NAME"` | Creates an account; press Enter at the password to get a temporary one. `--admin` makes an administrator |
 | `password EMAIL` | Sets a new password and signs the person out |
 | `role EMAIL user` (or `admin`, `pending`) | Changes what the account may do; `pending` blocks it |
+| `https`, `https-request`, `https-install` | See [HTTPS](#https) |
 | `jobs`, `cancel-job N`, `delete-job N` | Lists, stops or deletes reports |
 | `setup`, `setup --check` | Applies or checks the settings |
 | `backup`, `backups`, `restore FILE` | See below |
@@ -70,6 +80,21 @@ Everything is done on this PC with `sudo`; no web page is needed.
 
 Members of the PC's `docker` group can do the same without `sudo`, so give that group to administrators only. Web accounts with the administrator
 role can still change settings in Open WebUI, and see all reports on the report page.
+
+## HTTPS
+
+All traffic to both pages is encrypted. An old `http://` link to the same port is sent on to `https://`.
+
+1. Send `certs/server.csr` to your organization's certificate authority, and ask for a server certificate in PEM (Base64) form with its chain.
+   The private key, `certs/server.key`, never leaves the PC; nobody needs it, the authority included.
+2. Install the answer. It is checked against the key first, and the pages restart in a few seconds:
+   ```bash
+   sudo scripts/admin.py https-install FILE
+   ```
+`sudo scripts/admin.py https` shows how long the certificate is valid, and `setup --check` warns 30 days before it ends. To renew it, send the same
+request again. `certs/` is not in the backups: on a new PC, make a new request.
+
+The browser's own copy of a page, the documents on disk and the backups are not encrypted by this; use BitLocker for the disk.
 
 ## Update
 
@@ -114,12 +139,13 @@ This replaces **all** current reports, chats, accounts and documents. It checks 
 another backup, and restarts the services. Use this command rather than copying databases by hand: an Open WebUI database older than the
 report database makes the Notes link delete reports.
 
-**On a new PC:** do install steps 1 to 5, restore, run `sudo scripts/admin.py setup`, then do steps 7 and 8.
+**On a new PC:** do install steps 1 to 6, restore, run `sudo scripts/admin.py setup`, then do steps 8 and 9.
 
 ## When something is wrong
 
 | Sign | Do this |
 | --- | --- |
+| The browser warns about the certificate | The temporary certificate is still in use: see [HTTPS](#https) |
 | A page does not open | `docker compose ps`, then `docker compose logs --tail 50 <service>` |
 | Chat says "Analysis Running" for long | A report is running. `sudo scripts/admin.py jobs`, then `cancel-job N` if needed |
 | `CUDA error: out of memory` | Check the two memory settings of install step 1, restart Ollama, and close other programs |
@@ -133,8 +159,12 @@ Optional: the directions in `openwebui/skills.md` can be added by hand under **W
 
 API keys are off. Turn them on for this import only (**Settings → Admin**), create a personal key, run the import, then delete the key and
 run `sudo scripts/admin.py setup`, which turns them off again.
+The import needs a direct connection to Open WebUI, which is not published. Open one on this PC for the import, and close it afterwards:
 ```bash
+docker run -d --rm --name monkey-import --network monkeyng_default -p 127.0.0.1:3001:3001 caddy:2 \
+  caddy reverse-proxy --from http://:3001 --to open-webui:8080
 .venv/bin/python scripts/migrate_m4_to_openwebui.py --m4-project NAME --kb-name "Name (m4)" \
-  --webui-url http://localhost:3000 --api-key KEY --cache-dir ./migrated_cache
+  --webui-url http://localhost:3001 --api-key KEY --cache-dir ./migrated_cache
 docker cp ./migrated_cache/. monkey-webui:/app/backend/data/monkey_cache/
+docker stop monkey-import
 ```

@@ -8,8 +8,7 @@ services:
     image: monkeyng-open-webui
     container_name: monkey-webui
     restart: always
-    ports:
-      - "3000:8080"
+    # No published port: monkey-https is the only way in.
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -18,6 +17,8 @@ services:
       - ENABLE_API_KEYS=false                           # people and tools use the Open WebUI login
       - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY:?Set WEBUI_SECRET_KEY in .env}
       - ENABLE_SIGNUP=false
+      - WEBUI_SESSION_COOKIE_SECURE=true                # browsers send the login over HTTPS only
+      - WEBUI_AUTH_COOKIE_SECURE=true
       - DEFAULT_USER_ROLE=pending
 
       # m4 v0.4.1 Retrieval Parity: Hybrid (Dense + BM25) + Cross-Encoder Reranker
@@ -41,7 +42,7 @@ services:
       - ./lexicon:/app/backend/lexicon:ro
       - ./openwebui/loader.js:/app/build/static/loader.js:ro
 
-  # Report page and job service: sign in, submit reports, collect results (http://<this-host>:3100)
+  # Report page and job service: sign in, submit reports, collect results (https://<this-host>:3100)
   monkey-reports:
     image: monkeyng-open-webui
     pull_policy: never
@@ -49,8 +50,6 @@ services:
     restart: always
     working_dir: /app/monkeyNG
     command: ["python", "-m", "webapp.server"]
-    ports:
-      - "3100:8090"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -93,6 +92,25 @@ services:
       - GATEWAY_LEASE_TTL_S=600
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:11434/gateway/status"]
+
+  # HTTPS for both pages. Certificates come from scripts/admin.py and stay in certs/.
+  monkey-https:
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7  # 2.11.9
+    container_name: monkey-https
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "3000:3000"
+      - "3100:3100"
+    environment:
+      - MONKEY_HOST=${MONKEY_HOST:-localhost}           # the name in the certificate, from .env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs/live:/certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://localhost:3100/logo.jpg"]
 
 volumes:
   open-webui-data:

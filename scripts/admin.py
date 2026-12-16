@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Administer monkeyNG on this PC: sudo scripts/admin.py COMMAND
 
+    https                         show the HTTPS certificate and how long it is valid
+    https-request NAME            make a key and a request for the certificate authority
+    https-install FILE            install the certificate the authority sent
     setup [--check]               settings, chat tool and model of Open WebUI
     users                         list the accounts
     add-user EMAIL "NAME"         create an account (--admin for an administrator)
@@ -32,9 +35,10 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
-    from scripts import backup, update
+    from scripts import backup, certificates, update
 else:
     import backup  # type: ignore[import-not-found, no-redef]
+    import certificates  # type: ignore[import-not-found, no-redef]
     import update  # type: ignore[import-not-found, no-redef]
 
 REPO = Path(__file__).resolve().parent.parent
@@ -115,10 +119,31 @@ def setup(model: str, *, check: bool) -> None:
             raise AdminError(f"These settings did not take: {'; '.join(left)}")
     for change in answer["changes"]:
         print(f"{'Differs' if check else 'Changed'}: {change}")
-    for warning in [*answer["warnings"], *ollama_limit_warnings()]:
+    for warning in [*answer["warnings"], *certificate_warnings(), *ollama_limit_warnings()]:
         print(f"Warning: {warning}")
     if not answer["changes"]:
         print("Everything is already set.")
+
+
+def certificate_warnings() -> list[str]:
+    """Warn in good time before the certificate ends."""
+    try:
+        text, days = certificates.status()
+    except certificates.CertificateError as exc:
+        return [str(exc)]
+    return [f"The HTTPS certificate ends in {days} days ({text})."] if days < 30 else []
+
+
+def _https(options: argparse.Namespace) -> None:
+    """Show, request or install the certificate."""
+    if options.command == "https-request":
+        request = certificates.create_request(options.names, options.subject)
+        print(f"Send this file to your certificate authority: {request}\nThe private key stays in certs/; never send it.")
+    elif options.command == "https-install":
+        certificates.install(options.file)
+        subprocess.run(["docker", "restart", "monkey-https"], check=True, capture_output=True)
+        update.wait_healthy()
+    print(f"Certificate: {certificates.status()[0]}.")
 
 
 def _new_password() -> str:
@@ -160,6 +185,10 @@ def _parser() -> argparse.ArgumentParser:
     item = commands.add_parser("setup")
     item.add_argument("--check", action="store_true")
     item.add_argument("--model", default=MODEL)
+    item = commands.add_parser("https-request")
+    item.add_argument("names", nargs="+", metavar="NAME", help="full name of this PC, e.g. pc1.example.edu")
+    item.add_argument("--subject", default="", help="e.g. '/C=US/ST=Oregon/O=Example University'")
+    commands.add_parser("https-install").add_argument("file", type=Path)
     item = commands.add_parser("add-user")
     item.add_argument("email")
     item.add_argument("name")
@@ -173,7 +202,7 @@ def _parser() -> argparse.ArgumentParser:
     for name in ("backup", "backups", "update"):
         commands.add_parser(name).add_argument("--to", type=Path)
     commands.add_parser("restore").add_argument("file", type=Path)
-    for name in ("users", "jobs", "rollback"):
+    for name in ("https", "users", "jobs", "rollback"):
         commands.add_parser(name)
     return parser
 
@@ -183,6 +212,8 @@ def _run(options: argparse.Namespace) -> int:
     command = options.command
     if command == "setup":
         setup(options.model, check=options.check)
+    elif command.startswith("https"):
+        _https(options)
     elif command == "users":
         for user in _openwebui("users")["users"]:
             print(f"{user['role']:8} {user['email']:36} {user['name']:24} last seen {_when(user['last_active_at'])}")
@@ -229,7 +260,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     try:
         return _run(options)
-    except (AdminError, update.UpdateError, OSError, subprocess.CalledProcessError) as exc:
+    except (AdminError, update.UpdateError, certificates.CertificateError, OSError, subprocess.CalledProcessError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 

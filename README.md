@@ -69,6 +69,7 @@ Browser ── Open WebUI (chat, accounts, documents) ──┐
 - **`monkey_core`** holds all analysis and does not depend on Open WebUI, so it can be used and tested on its own.
 - **The job service** runs reports in the background, one at a time, and stores them with their provenance.
 - **The gateway** lets chat go before reports on a shared GPU.
+- **Caddy** encrypts the traffic between browsers and both pages.
 
 More in [ARCH.md](ARCH.md).
 
@@ -89,11 +90,11 @@ cd monkeyng
 
 Then follow [INSTALL.md](INSTALL.md). It covers the model, accounts, network, daily backups and updates.
 
-> Traffic is plain HTTP and Ollama listens on the network. Use it on a trusted network only, not on the open internet.
+> Traffic to the pages is encrypted (HTTPS), but the system is meant for an organization's own network, not for the open internet.
 
 ## Getting Started
 
-1. Sign in at `http://<pc-name>:3000`.
+1. Sign in at `https://<pc-name>:3000`.
 2. Under **Workspace → Knowledge**, create a knowledge base and upload your documents.
 3. Click **Open Monkey Reports**, choose the knowledge base and a report type, and click **Submit report**.
 4. Collect the finished report on the same page or in your **Notes**.
@@ -123,6 +124,7 @@ Language models make mistakes. Monkey NG helps you check them, but it does not r
 Monkey NG builds upon several excellent open-source projects, among them:
 - [Open WebUI](https://github.com/open-webui/open-webui)
 - [Ollama](https://ollama.com)
+- [Caddy](https://caddyserver.com) for HTTPS
 - [Docling](https://github.com/docling-project/docling) for reading documents
 - [BERTopic](https://github.com/MaartenGr/BERTopic) for topic maps
 - [Sentence Transformers](https://www.sbert.net/), [scikit-learn](https://scikit-learn.org/), [NetworkX](https://networkx.org/) and [Plotly](https://plotly.com/python/)
