@@ -2,14 +2,17 @@
   <img src="docs/images/monkey-round.png" alt="Monkey 4: a smiling monkey with round glasses, a red bow tie and a pencil behind its ear" width="96">
 </p>
 
-# Monkey NG - Document Analysis for Research Teams
+# Monkey NG - A Qualitative Research Workbench
 
-Monkey NG is a document analysis toolkit for researchers, data scientists, and knowledge workers. It processes, analyzes, and answers
-questions about collections of documents such as interviews, articles and policy texts, with a focus on English and Chinese. It runs on your
-own hardware, with local language models.
+Monkey NG is a workbench for qualitative researchers. It helps you explore a large body of text, such as interviews, field notes, articles or
+policy documents, and mine it for the latent structures and ideas that are hard to see when reading one document at a time: recurring themes,
+how concepts connect, groups of meaning, contrasts between voices, and the outliers that do not fit.
+
+It suggests patterns and shows you the passages behind them; the interpretation stays yours. It works in English and Chinese, and runs on your own
+hardware with local language models.
 
 It is the next generation of [Monkey](https://github.com/chenjohnosu/monkey) and serves the same purpose. Monkey is a command-line tool for one
-person. **Monkey NG is a web application for a small team**, built on [Open WebUI](https://github.com/open-webui/open-webui) and
+person. **Monkey NG is a web application for a small research team**, built on [Open WebUI](https://github.com/open-webui/open-webui) and
 [Ollama](https://ollama.com), and it keeps a record of how every report was made.
 
 **Version 1.00.** See the [roadmap](docs/roadmap.md) for what comes next.
@@ -27,22 +30,30 @@ person. **Monkey NG is a web application for a small team**, built on [Open WebU
 | **Sharing one GPU** | Not needed | Chat goes first; reports wait in a queue |
 | **Building blocks** | LlamaIndex and Haystack | Open WebUI for chat, accounts and search; its own analysis engine, `monkey_core` |
 
-## Features
+## What you can explore
 
-- **Document processing**: PDF, DOCX, PPTX, HTML, Markdown and plain text
-- **English and Chinese**: language-aware tokenization, stop words and prompts, including mixed collections
-- **Chat with your documents**: hybrid search (meaning and keywords) with reranking and source passages
-- **Reports in one step**:
-  - *Quick look*: main themes and overall tone
-  - *Interview study*: summaries, themes, codebook, interpretation and quotes for a research question
-  - *Market research*: summaries, personas, quotes, and opinions about brands or products
-- **Single analyses**: keyword networks, topic maps, codebooks, groups of codes, your own categories, sentiment, stance, quotes, personas, timelines,
-  names, and comparison of two collections
-- **Cognitive Architect**: splits interviews into questions and answers, codes them openly, and summarizes every document before drawing conclusions
+- **Structure across the collection**: keyword networks show which concepts appear together; topic maps group passages by meaning and flag unusual ones
+- **Codes and categories**: open coding, codebooks, groups of related codes, or your own categories applied to the text
+- **Voices and viewpoints**: personas, tone, stance toward people or organizations, and comparison of two collections
+- **Evidence**: quotes on a topic, timelines, and the names that appear
+- **Interpretation**: a synthesis across all documents, guided by your research question
+- **Conversation**: ask questions in chat and follow them back to the source passages
+
+Three reports combine these in one step:
+- *Quick look*: main themes and overall tone
+- *Interview study*: summaries, themes, codebook, interpretation and quotes for a research question
+- *Market research*: summaries, personas, quotes, and opinions about brands or products
+
+## How it supports your research
+
+- **Whole documents**: a method called Cognitive Architect splits interviews into questions and answers, codes them openly, and summarizes every
+  document before drawing conclusions
 - **Quote check**: the quotes listed in reports are compared with the source text, without a language model; any that are not word for word are marked
   with the original wording
 - **Provenance**: each report comes with a JSON record of versions, models, settings, prompts, answers and checksums, and a zip of the sources
+- **English and Chinese**: language-aware tokenization, stop words and prompts, including mixed collections
 - **Local inference**: documents and questions stay on your PC; there are no API costs
+- **Common formats**: PDF, DOCX, PPTX, HTML, Markdown and plain text
 - **Run by one administrator**: accounts, backups, restore, updates and rollback from the command line
 
 ## Architecture
