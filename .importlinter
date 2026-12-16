@@ -1,0 +1,23 @@
+# Enforces hexagonal purity: monkey_core must remain framework-agnostic
+# with zero Open WebUI, HTTP server, or CLI/TUI UI framework imports.
+# Run with: lint-imports
+
+[importlinter]
+root_package = monkey_core
+include_external_packages = True
+
+[importlinter:contract:core-purity]
+name = monkey_core must not import Open WebUI or UI/server frameworks
+type = forbidden
+source_modules =
+    monkey_core
+forbidden_modules =
+    open_webui
+    fastapi
+    uvicorn
+    typer
+    textual
+    click
+    prompt_toolkit
+    chromadb
+    llama_index

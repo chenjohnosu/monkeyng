@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Monkey Analyst: Getting Started</title>
+<style>
+@page { size: Letter; margin: 18mm 18mm 16mm; }
+body { font: 11.5pt/1.45 "Segoe UI", system-ui, Arial, sans-serif; color: #1c2330; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
+@media print { body { margin: 0; padding: 0; max-width: none; } }
+h1 { font-size: 24pt; margin: 0 0 .2em; } li:has(+ li), li { break-inside: avoid; } h2 { font-size: 16pt; margin: 1.6em 0 .4em; border-bottom: 2px solid #2f6fde; padding-bottom: .15em; break-after: avoid; }
+h3 { break-after: avoid; } ol, ul { padding-left: 1.5em; } li { margin: .35em 0; } figure { margin: .7em 0 1em; break-inside: avoid; } img { max-width: 100%; display: block; }
+figcaption { font-size: 10pt; color: #56607a; margin-top: .3em; } .note { border-left: 4px solid #2f6fde; background: #eef3fd; padding: .5em .9em; margin: .9em 0; break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: .6em 0; break-inside: avoid; } th, td { border: 1px solid #cfd6e4; padding: .4em .6em; text-align: left; vertical-align: top; } th { background: #eef3fd; }
+code { font-size: 11pt; background: #f1f3f8; padding: .05em .3em; border-radius: 3px; }
+</style></head><body>
+<h1>Monkey Analyst: Getting Started</h1>
+<p>Monkey Analyst reads your interviews and other documents, answers questions about them, and writes reports. You use it in a web browser; there is nothing to install. The red boxes in the pictures show where to click.</p>
+<p><strong>The steps:</strong> 1. Sign in. 2. Put your documents in a knowledge base. 3. Make a report, or 4. Ask questions in chat.</p>
+
+<h2>1. Sign in</h2>
+<p>You need to be on the office network. Your administrator will give you an email and password.</p>
+<ol>
+<li>Open your browser and go to <code>http://&lt;pc-name&gt;:3000</code></li>
+<li>Type your email and password, then click <strong>Sign in</strong>.</li>
+<li>If a "What's New" window appears, click <strong>Okay, Let's Go!</strong></li>
+</ol>
+<figure><img src="images/login.png" width="300" alt="The sign-in form"></figure>
+<p><strong>Change your password the first time.</strong> Click the round picture at the bottom left, then <strong>Settings</strong>, then <strong>Profile</strong>. Next to <strong>Change Password</strong>, click <strong>Show</strong> and follow the instructions. To leave, use the same menu and click <strong>Sign Out</strong>.</p>
+
+<h2 style="break-before:page">2. Create a knowledge base</h2>
+<p>A knowledge base is a named folder of documents that belong together, such as all the interviews from one study. Make one for each project.</p>
+<h3>Make the folder</h3>
+<ol>
+<li>On the left edge of the screen, click the <strong>Workspace</strong> icon (four small shapes). The <strong>Knowledge</strong> page opens.</li>
+<li>At the top right, click the <strong>+</strong> button.</li>
+</ol>
+<figure><img src="images/workspace.png" alt="The Workspace icon at the left and the plus button at the top right"></figure>
+<ol start="3">
+<li>Type a name and a short description. Include your own name, such as "Clinic Interviews - Maria", so nobody mixes up two knowledge bases.</li>
+<li>Leave it as <strong>Private</strong>, and click <strong>Create Knowledge</strong>.</li>
+</ol>
+<figure><img src="images/create.png" width="330" alt="The Create a knowledge base window"></figure>
+<h3>Add your documents</h3>
+<ol>
+<li>Click the small <strong>+</strong> next to "Search Files", then <strong>Upload files</strong>.</li>
+<li>Choose your files. You can pick several at once. PDF, Word and plain text files work.</li>
+<li>Wait until every file is in the list. Click a file name to check that its text appears on the right.</li>
+</ol>
+<figure><img src="images/upload.png" width="330" alt="The plus button and the Upload files choice"></figure>
+<div class="note">Use clear file names, such as "Interview 03 - nurse". If a file shows no text, it may be a scanned picture. Ask your administrator for help. Do not click <strong>Reset</strong> in this menu: it removes every file from the knowledge base.</div>
+
+<h2>3. Make a Monkey report</h2>
+<ol>
+<li>On the Open WebUI home page, click <strong>Open Monkey Reports</strong> at the top. You do not need to sign in again.</li>
+</ol>
+<figure><img src="images/link.png" width="440" alt="The Open Monkey Reports link at the top of the page"></figure>
+<ol start="2">
+<li>Scroll to <strong>New report</strong> and choose your <strong>knowledge base</strong>.</li>
+<li>Choose a report type:
+<table><tr><th>Type</th><th>Choose it for</th></tr>
+<tr><td><strong>Quick look</strong></td><td>Main themes and overall tone. The fastest.</td></tr>
+<tr><td><strong>Interview study</strong></td><td>Summaries, themes, a codebook, interpretation and quotes. You must type a research question.</td></tr>
+<tr><td><strong>Market research</strong></td><td>Summaries, customer types, quotes, and opinions about brands or products.</td></tr></table></li>
+<li>If you only want one thing, such as quotes, a timeline or a comparison of two knowledge bases, open <strong>Single analyses</strong> below the report types and choose it there.</li>
+<li>Fill in the question, topic or list if they appear, then click <strong>Submit report</strong>.</li>
+</ol>
+<figure><img src="images/report_form.png" width="480" alt="The New report form"></figure>
+<ol start="6">
+<li>You can close the page. Come back later and look under <strong>My reports</strong>.</li>
+<li>When it says <strong>Finished</strong>, click <strong>Open report</strong> to read it or <strong>Download report</strong> to keep a copy.</li>
+<li>The report also appears in your <strong>Notes</strong> within about a minute, if Open WebUI is open. Click the <strong>Notes</strong> icon (a small notebook) on the left edge. If you do not see it, reload the page. You can add your own comments there.</li>
+</ol>
+<figure><img src="images/report_done.png" width="480" alt="A finished report with its links"></figure>
+<p><strong>Quote check.</strong> Reports compare their quotes with your documents. A quote marked <strong>[Check: ...]</strong> is not word for word, or comes from a different file; the mark shows the original words when it can find them. Use those words if you publish the quote.</p>
+<div class="note"><strong>Be patient.</strong> Reports run one at a time and only start when nobody has used chat for a minute. A study with several interviews can take 20 minutes or more the first time. <strong>To delete a report,</strong> delete its note: in Notes, click the three dots next to it, then <strong>Delete</strong>. This also deletes the full report for good. Administrators can see all reports and the documents they use.</div>
+
+<h2>4. Chat about your documents</h2>
+<ol>
+<li>At the top left, click the <strong>pencil</strong> icon to start a new chat.</li>
+<li>Check that the name in the message box is <strong>Monkey Analyst</strong>. If not, click the name and choose it.</li>
+<li>Click in the message box and type <code>#</code> (hold Shift and press 3). A list of your knowledge bases and files opens.</li>
+<li><strong>Click the name</strong> of your knowledge base. Click it with the mouse; do not just press Enter.</li>
+</ol>
+<figure><img src="images/hash.png" width="520" alt="The list that opens after typing the number sign"></figure>
+<ol start="5">
+<li>Its name now shows above your message, marked "Knowledge". Type your question and press Enter, or click the arrow.</li>
+</ol>
+<figure><img src="images/attached.png" width="520" alt="The attached knowledge base and the send button"></figure>
+<ul>
+<li>You only need <code>#</code> <strong>once per chat</strong>. Follow-up questions use the same documents.</li>
+<li>Under <strong>Knowledge</strong> you choose the whole folder. Under <strong>Files</strong> you choose a single document.</li>
+<li>Start a new chat when you change projects.</li>
+</ul>
+<h3>Ask for a report in chat</h3>
+<p>You can also ask for a report or a single analysis here, for example: <em>Make a Quick look report</em>, or <em>Find quotes about parking</em>. Attach the knowledge base first. Monkey Analyst gives you a report number and a link. The result does not appear in the chat: open the link, or look in your <strong>Notes</strong>. When it is finished, you can ask about it: <em>Read my note for report J0012 and explain the main themes</em>.</p>
+<div class="note"><strong>"Analysis Running"</strong> under your message means a report is using the computer. Your message sends itself when the report is done, so leave the page open. To give up waiting, click the stop button.</div>
+<h3>Questions to try</h3>
+<table><tr><th>You want</th><th>Type something like</th></tr>
+<tr><td>The big picture</td><td>Make an Interview study report. My question is: what do patients want from the clinic?</td></tr>
+<tr><td>A specific detail</td><td>Search the interviews for mentions of parking, and quote the passages.</td></tr>
+<tr><td>A comparison</td><td>How do staff and patients differ in what they want from the logo?</td></tr>
+<tr><td>A check</td><td>Which interviews disagree with that? Quote them.</td></tr></table>
+<div class="note"><strong>Always check important quotes and facts</strong> against the original document. The assistant can make mistakes. Chat answers come from the few passages that best match your question. For a conclusion about all your documents, make a report.</div>
+
+<h2>If something goes wrong</h2>
+<table><tr><th>Problem</th><th>Try this</th></tr>
+<tr><td>The page does not open</td><td>Check that you are on the office network and that the address starts with <code>http://</code> and ends with <code>:3000</code>.</td></tr>
+<tr><td>There is no <strong>+</strong> button or Knowledge page</td><td>Ask your administrator to turn on knowledge bases for you.</td></tr>
+<tr><td>Nothing appears after <code>#</code></td><td>Make the knowledge base first (part 2), then reload the page.</td></tr>
+<tr><td>The assistant says the knowledge base is empty</td><td>You may have chosen another one with the same name. Open it on the Knowledge page and check that your files are listed. Then start a new chat and choose the right one.</td></tr>
+<tr><td>Reports asks you to sign in</td><td>Sign in to Open WebUI, then click the link there again.</td></tr>
+<tr><td>A report says Failed</td><td>Click <strong>Error log</strong> and send the text to your administrator.</td></tr>
+<tr><td>Chat says "Analysis Running"</td><td>A report is running. Your message sends itself when the report is done.</td></tr>
+<tr><td>The answer is blank</td><td>Ask again in a new chat. If it happens again, tell your administrator.</td></tr></table>
+</body></html>

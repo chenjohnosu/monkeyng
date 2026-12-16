@@ -1,0 +1,11 @@
+# Roadmap
+
+| Version | Content |
+| --- | --- |
+| **1.00** | Current: team accounts, chat, queued reports with provenance, quote check, backups and administration on the PC |
+| **1.10** | SLURM scaling: run analyses on a cluster instead of the shared GPU |
+| **1.20** | New cognitive architectures, defined by the researcher |
+
+These are product versions, set by the owner on 2026-12-16. The analysis engine (`monkey-core`) still numbers itself 2.0.0.
+For 1.10, the executor is already separate from the queue, and `GATEWAY_SHARED_GPU=false` ends the wait for quiet chat. For 1.20,
+`monkey_core/processing.py` takes a path name; the only path today is `general` (CogArc).

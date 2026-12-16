@@ -1,0 +1,17 @@
+Participant ID: P-04
+Role: Operations Lead, Mid-Market Logistics
+
+Interviewer: Could you walk me through how your team typically onboards a new rep into the platform?
+Interviewee: Mostly shadowing and tribal knowledge. A new person sits next to a senior agent for a couple of days, copies their dashboard layout, and learns the keyboard shortcuts by osmosis. There's a short Loom, but nobody really follows it. The first week is slow and depends heavily on who you get paired with.
+
+Interviewer: When the enterprise seat pricing increased last quarter, how did your team learn about it?
+Interviewee: We found out the hard way, through an invoice. No email, no changelog entry, no heads-up from account management. Our billing manager flagged a 40 percent jump mid-cycle, and only then did I learn seats were reclassified. It caught a lot of us off guard and we're still sorting out the accounting.
+
+Interviewer: How do you currently export and share reporting data with stakeholders?
+Interviewee: We export CSVs by hand every week. Native reports don't slice by region the way finance needs, so someone opens the raw export, re-pivots it in a spreadsheet, then screenshots the charts into a slide deck. It's a standing ritual and it eats about four hours of an analyst's week.
+
+Interviewer: And to be fair, is there anything about the product or the service you rate as genuinely good?
+Interviewee: Support is the standout. Twice this year a data sync broke on a Friday, and an engineer got on a call, stayed until it was resolved, and followed up with a write-up the next morning. That's not what I've seen from most vendors at our scale, and it's why we haven't churned yet.
+
+Interviewer: As you approach the upcoming renewal, what's your honest read on whether you'd stay with the platform?
+Interviewee: Honestly, we're on the fence. The core reporting is solid and support is great, but the pricing jump and the CSV workarounds have pushed finance to open a competitive evaluation. I'd still recommend us, but I can't in good conscience sign the same contract again without changes.

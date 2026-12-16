@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monkey Reports</title>
+<link rel="icon" type="image/jpeg" href="/logo.jpg">
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #2f6fde; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 64rem; margin: 2rem auto; padding: 0 1rem; }
+  h2 { font-size: 1.15rem; margin: 2.2rem 0 .6rem; }
+  label.field { display: block; margin: .8rem 0; }
+  input[type=text], select, textarea {
+    font: inherit; width: 100%; box-sizing: border-box; padding: .5rem; border: 1px solid var(--line); border-radius: 6px; }
+  button { font: inherit; padding: .4rem .8rem; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; margin-top: .8rem; }
+  button:disabled { opacity: .5; cursor: default; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: .7rem; cursor: pointer; display: block; }
+  .card:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .card small { display: block; opacity: .75; }
+  .job { border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; margin: .6rem 0; }
+  .job p { margin: .25rem 0; }
+  .job .actions { display: flex; flex-wrap: wrap; gap: .4rem .9rem; align-items: center; margin-top: .5rem; }
+  .hint { opacity: .75; font-size: .9rem; }
+  .notice { border-left: 4px solid var(--accent); padding: .4rem .8rem; }
+  .error { color: #d33; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+  .logo { display: block; width: 96px; height: 96px; margin: 0 auto .5rem; border-radius: 50%; }
+  .logo + h1 { text-align: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<img class="logo" src="/logo.jpg" alt="Monkey 4">
+<h1>Monkey Reports</h1>
+<p id="status" role="status"></p>
+
+<section id="signedOut" hidden>
+  <h2>Sign in to Open WebUI</h2>
+  <p>This page uses your Open WebUI login. <a id="signInLink">Sign in to Open WebUI</a>, then come back here.</p>
+  <p class="notice">Administrators can see every report made here, including its source documents.</p>
+</section>
+
+<main id="main" hidden>
+  <div class="top">
+    <span>Signed in as <strong id="who"></strong></span>
+    <a id="back">Back to Open WebUI</a>
+  </div>
+
+  <h2>Jobs in Queue</h2>
+  <ol id="queue"></ol>
+  <p class="hint">Jobs start after a minute without chat activity, one at a time. Reload the page to update this list.</p>
+
+  <h2 id="jobsTitle">My reports</h2>
+  <p class="hint">Finished reports are also in your <a id="notes">Notes</a>. Delete the note there to delete the report for good.</p>
+  <p class="hint" id="disk" hidden></p>
+  <div id="jobs"></div>
+
+  <form id="newForm">
+    <h2>New report</h2>
+    <p class="hint">Create and fill knowledge bases in <a id="webui" target="_blank" rel="noopener">Open WebUI</a> first.</p>
+    <label class="field">Knowledge base <select id="kb" required></select></label>
+    <label class="field" id="compareBox" hidden>Compare with <select id="compare"></select></label>
+    <div class="cards" id="presets"></div>
+    <details><summary>Single analyses</summary><div class="cards" id="singles"></div></details>
+    <label class="field" id="questionBox" hidden>Research question
+      <textarea id="question" rows="2" placeholder="What do you want to learn from these documents?"></textarea></label>
+    <label class="field" id="topicBox" hidden>Quote topic (optional)
+      <input type="text" id="topic" placeholder="For example: onboarding, pricing, trust"></label>
+    <label class="field" id="termsBox" hidden><span id="termsLabel"></span>, separated by commas
+      <input type="text" id="terms"></label>
+    <p class="notice">Administrators can see this report and the documents it uses.</p>
+    <button class="primary" id="submit" disabled>Submit report</button>
+  </form>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const STATES = { waiting: "Waiting", running: "Running", done: "Finished", failed: "Failed", cancelled: "Cancelled" };
+let presets = [];
+let timer = null;
+
+function say(text, isError = false) {
+  $("status").textContent = text;
+  $("status").className = isError ? "error" : "";
+}
+
+function make(tag, text = "", properties = {}) {
+  const element = Object.assign(document.createElement(tag), properties);
+  if (text) element.textContent = text;
+  return element;
+}
+
+async function api(path, method = "GET", body = null) {
+  const headers = { "X-Monkey-Request": "1" };
+  const options = { method, headers };
+  if (body) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  if (response.status === 401) showSignedOut();
+  if (!response.ok) throw new Error(await response.text());
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+function showSignedOut() {
+  clearTimeout(timer);
+  $("main").hidden = true;
+  $("signedOut").hidden = false;
+  $("jobs").textContent = "";
+  $("queue").textContent = "";
+}
+
+function label(user) {
+  return user.name + (user.is_admin ? " (administrator)" : "");
+}
+
+async function showMain(user) {
+  say("");
+  $("signedOut").hidden = true;
+  $("main").hidden = false;
+  $("who").textContent = label(user);
+  $("jobsTitle").textContent = user.is_admin ? "All reports" : "My reports";
+  await refresh();
+  const bases = await api("/api/knowledge");
+  for (const id of ["kb", "compare"]) {
+    const select = $(id);
+    select.textContent = "";
+    for (const base of bases) select.append(new Option(base.name, base.id));
+  }
+  if (!bases.length) say("No knowledge bases yet. Create one in Open WebUI, then reload this page.");
+  updateForm();
+}
+
+function size(bytes) {
+  return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : (bytes / 1e6).toFixed(1) + " MB";
+}
+
+function when(time) {
+  return new Date(time).toLocaleString();
+}
+
+function stateText(job) {
+  let text = STATES[job.state];
+  if (job.state === "waiting" && job.position) text += ", position " + job.position;
+  if (job.state === "running" && job.step >= 0) text += ", step " + (job.step + 1) + " of " + job.steps.length;
+  if (job.message) text += ": " + job.message;
+  return text;
+}
+
+function showJob(job) {
+  const box = make("div", "", { className: "job" });
+  box.appendChild(make("strong", job.job + " · " + job.title));
+  box.appendChild(make("p", job.knowledge_base + " · " + job.documents + (job.documents === 1 ? " document" : " documents")
+    + (job.owner ? " · " + job.owner : "")));
+  box.appendChild(make("p", stateText(job), job.state === "failed" ? { className: "error" } : {}));
+  if (job.failed_steps.length) {
+    box.appendChild(make("p", "Steps that failed: " + job.failed_steps.join(", "), { className: "error" }));
+  }
+  let hint = "Submitted " + when(job.submitted_at);
+  if (job.finished_at) hint += " · ended " + when(job.finished_at);
+  if (job.disk_bytes !== undefined) hint += " · " + size(job.disk_bytes);
+  box.appendChild(make("p", hint, { className: "hint" }));
+  const base = "/jobs/" + job.number;
+  const actions = make("div", "", { className: "actions" });
+  if (job.files.includes("report")) {
+    actions.appendChild(make("a", "Open report", { href: base + "/report", target: "_blank", rel: "noopener" }));
+    actions.appendChild(make("a", "Download report", { href: base + "/files/report" }));
+  }
+  if (job.files.includes("provenance")) {
+    actions.appendChild(make("a", "View provenance", { href: base + "/provenance", target: "_blank", rel: "noopener" }));
+    actions.appendChild(make("a", "Provenance JSON", { href: base + "/files/provenance" }));
+    actions.appendChild(make("a", "Provenance zip", { href: base + "/files/bundle" }));
+  } else if (job.state === "done") {
+    actions.appendChild(make("span", "Made before provenance was recorded", { className: "hint" }));
+  }
+  if (job.state === "failed" || job.state === "cancelled") {
+    actions.appendChild(make("a", "Error log", { href: base + "/errors", target: "_blank", rel: "noopener" }));
+  }
+  if (job.state === "waiting" || job.state === "running") {
+    actions.appendChild(make("button", "Cancel", {
+      onclick: () => change(job, "Cancel " + job.job + "?", "/cancel", "POST"),
+    }));
+  }
+  if (!(job.mine && job.in_notes)) {
+    actions.appendChild(make("button", "Delete", {
+      onclick: () => change(job, "Delete " + job.job + " for good? Its report and provenance cannot be recovered.", "", "DELETE"),
+    }));
+  }
+  box.appendChild(actions);
+  return box;
+}
+
+async function change(job, question, path, method) {
+  if (!confirm(question)) return;
+  try {
+    await api("/api/jobs/" + job.number + path, method);
+    say("");
+    await refresh();
+  } catch (error) {
+    say(error.message, true);
+  }
+}
+
+async function refresh() {
+  clearTimeout(timer);
+  try {
+    await api("/api/notes");
+  } catch (error) {
+    say("Your Notes could not be updated. " + error.message, true);
+  }
+  const [items, payload] = await Promise.all([api("/api/queue"), api("/api/jobs")]);
+  const queue = $("queue");
+  queue.textContent = "";
+  if (items.length) {
+    for (const item of items) {
+      queue.appendChild(make("li", item.job + " · " + item.title + " · " + STATES[item.state]
+        + (item.mine ? " (yours)" : "")));
+    }
+  } else {
+    queue.appendChild(make("p", "The queue is empty.", { className: "hint" }));
+  }
+  const jobs = $("jobs");
+  jobs.textContent = "";
+  if (payload.jobs.length) {
+    for (const job of payload.jobs) jobs.appendChild(showJob(job));
+  } else {
+    jobs.appendChild(make("p", "No reports yet.", { className: "hint" }));
+  }
+  const disk = $("disk");
+  if (payload.disk) {
+    disk.textContent = "Reports use " + size(payload.disk.jobs_bytes) + "; " + size(payload.disk.free_bytes) + " free.";
+    disk.hidden = false;
+  } else {
+    disk.textContent = "";
+    disk.hidden = true;
+  }
+  if (payload.jobs.some((job) => job.state === "waiting" || job.state === "running")) {
+    timer = setTimeout(() => {
+      refresh().catch((error) => say(error.message, true));
+    }, 5000);
+  }
+}
+
+function chosen() {
+  const checked = document.querySelector("input[name=preset]:checked");
+  return checked ? presets.find((preset) => preset.id === checked.value) : null;
+}
+
+function updateForm() {
+  const preset = chosen();
+  $("questionBox").hidden = !(preset && preset.needs_question);
+  $("topicBox").hidden = !(preset && preset.uses_topic);
+  $("termsBox").hidden = !(preset && preset.terms);
+  if (preset) $("termsLabel").textContent = preset.terms + (preset.needs_terms ? "" : " (optional)");
+  $("compareBox").hidden = !(preset && preset.compares);
+  $("submit").disabled = !preset || !$("kb").value;
+}
+
+// Follow the Open WebUI login: signing in, out or as someone else happens in another tab.
+async function checkUser() {
+  const response = await fetch("/api/session");
+  if (response.status === 401) return showSignedOut();
+  if (!response.ok) throw new Error(await response.text());
+  const user = await response.json();
+  if ($("main").hidden || $("who").textContent !== label(user)) await showMain(user);
+}
+
+window.addEventListener("focus", () => checkUser().catch((error) => say(error.message, true)));
+
+$("newForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("submit").disabled = true;
+  say("Copying the documents…");
+  const preset = chosen();
+  try {
+    const job = await api("/api/jobs", "POST", {
+      knowledge_ids: preset.compares ? [$("kb").value, $("compare").value] : [$("kb").value],
+      preset: preset.id,
+      research_question: $("question").value.trim(),
+      topic: $("topic").value.trim(),
+      terms: $("terms").value.split(/[,，、]/),
+    });
+    say(job.job + " was added to the queue. You can close this page.");
+    await refresh();
+  } catch (error) {
+    say(error.message, true);
+  } finally {
+    updateForm();
+  }
+});
+
+async function start() {
+  for (const id of ["webui", "signInLink", "back"]) $(id).href = location.protocol + "//" + location.hostname + ":3000";
+  $("notes").href = location.protocol + "//" + location.hostname + ":3000/notes";
+  presets = await api("/api/presets");
+  for (const preset of presets) {
+    const card = make("label", "", { className: "card" });
+    card.appendChild(make("input", "", { type: "radio", name: "preset", value: preset.id, onchange: updateForm }));
+    card.appendChild(make("strong", " " + preset.title));
+    card.appendChild(make("small", preset.description));
+    $(preset.single ? "singles" : "presets").appendChild(card);
+  }
+  $("kb").addEventListener("change", () => updateForm());
+  await checkUser();
+}
+
+start().catch((error) => say(error.message, true));
+</script>
+</body>
+</html>
