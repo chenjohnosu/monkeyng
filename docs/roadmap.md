@@ -6,7 +6,8 @@
 | **1.01** | Every analysis reads the full text of every document; codebooks print checked quotes ([changes](../CHANGELOG.md)) |
 | **1.02** | Evidence before labels; a report check that prints only counts |
 | **1.03** | Reports load nothing from outside; documentation for research with people |
-| **1.04** | Current: members can work with research documents, and nothing more |
+| **1.04** | Members can work with research documents, and nothing more |
+| **1.05** | Current: archive the model with a study; reports record the version of Ollama |
 | **1.10** | On hold: larger models on a Slurm cluster, chosen per report ([plan](dev/1.10_cluster_plan.md)) |
 | **1.20** | New cognitive architectures, defined by the researcher |
 

@@ -77,6 +77,7 @@ Everything is done on this PC with `sudo`; no web page is needed.
 | `check-report N` | Checks a finished report, see below |
 | `setup`, `setup --check` | Applies or checks the settings |
 | `backup`, `backups`, `restore FILE` | See below |
+| `archive-model`, `check-archive` | Keeps the model for a study, see [Back up](#back-up) |
 | `update`, `rollback` | See below |
 
 Members of the PC's `docker` group can do the same without `sudo`, so give that group to administrators only. Web accounts with the administrator
@@ -160,14 +161,16 @@ sudo scripts/admin.py backups                 # the newest should be from today
 python3 scripts/backup.py verify FILE         # check every file in it
 ```
 
-**Archive the model for a study.** Backups do not hold the language model. To be able to repeat an analysis later, keep these with the study:
-- **The model:** quit Ollama and copy its models folder, normally `C:\Users\<you>\.ollama\models`. It holds every model on the PC, so it can be large.
-  To use the copy, set the Windows variable `OLLAMA_MODELS` to its folder and start Ollama. Reports record the model's fingerprint (digest), so you can check
-  that it is the same one.
-- **The software:** the version of monkeyNG (`git rev-parse HEAD`; reports record it too) and of Ollama (`ollama --version`; reports do not record this one).
-- **The provenance zip** of each report, with the sources, settings and prompts.
+**Archive the model for a study.** Backups do not hold the language model. To be able to repeat an analysis later, archive it at the start of the study,
+for example on an external drive. It needs about 19 GB and a few minutes:
+```bash
+sudo scripts/admin.py archive-model --to /mnt/e/archive
+sudo scripts/admin.py check-archive FOLDER         # later: is it still intact?
+```
+The archive holds the model that monkeyNG uses, the code that is running now, checksums of every file, and a `README.txt` on how to use it again. Reports
+record the same model fingerprint, monkeyNG version and Ollama version. It holds no documents: keep the provenance zip of each report as well.
 
-Do not update the model, Ollama or monkeyNG in the middle of a study. If you have to, write down the date.
+Do not update the model, Ollama or monkeyNG in the middle of a study. If you have to, write down the date and make another archive.
 
 ## Restore
 

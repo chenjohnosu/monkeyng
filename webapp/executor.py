@@ -74,7 +74,7 @@ class LocalExecutor:
     ) -> JobResult:
         """Run the job's preset over the copied documents and write the report files."""
         if self._llm is not None:
-            return await self._run(job, folder, on_progress, self._llm, {})
+            return await self._run(job, folder, on_progress, self._llm, {}, "")
         async with OllamaClient(
             base_url=self._settings.ollama_url,
             synthesis_model=self._settings.synthesis_model,
@@ -83,7 +83,8 @@ class LocalExecutor:
             headers={JOB_HEADER: job.label},
         ) as client:
             digests = await client.model_digests() if job.uses_gpu else {}
-            return await self._run(job, folder, on_progress, client, digests)
+            version = await client.server_version() if job.uses_gpu else ""
+            return await self._run(job, folder, on_progress, client, digests, version)
 
     async def _run(
         self,
@@ -92,6 +93,7 @@ class LocalExecutor:
         on_progress: Callable[[Progress], None],
         llm: LLMProvider,
         digests: dict[str, str],
+        ollama_version: str,
     ) -> JobResult:
         preset = PRESETS[job.preset]
         on_progress(Progress(message="Reading the documents"))
@@ -134,6 +136,7 @@ class LocalExecutor:
             out_dir=folder / "output",
             on_step=on_step,
             progress=progress,
+            ollama_version=ollama_version,
         )
         failed = {e.step: e.error for e in record.events if isinstance(e, StepEvent) and e.failed}
         if failed and len(failed) == len(preset.steps):

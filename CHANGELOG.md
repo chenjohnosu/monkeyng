@@ -1,5 +1,13 @@
 # Changes
 
+## 1.05 (2026-12-16)
+
+**New: keep the model with your study.** `sudo scripts/admin.py archive-model --to FOLDER` copies the language model and the running version of monkeyNG,
+checks the copy, and explains in a `README.txt` how to use it again. `check-archive FOLDER` tells later whether it is still intact.
+
+- Reports now record the version of Ollama, next to the model's fingerprint, the settings and the prompts.
+- README: the problem Monkey NG solves, and why the researcher should control the environment.
+
 ## 1.04 (2026-12-16)
 
 **Members can work with research documents, and nothing more.** `setup` now turns off what Open WebUI offers ordinary members by default and research does not

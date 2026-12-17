@@ -74,6 +74,12 @@ def code_version() -> str:
     return f"{commit}-modified" if _output(*git, "status", "--porcelain") else commit
 
 
+def live_version() -> str:
+    """Return the git commit that the report service is running."""
+    values = json.loads(_output("docker", "inspect", "--format", "{{json .Config.Env}}", "monkey-reports"))
+    return next((v.partition("=")[2] for v in values if v.startswith("MONKEY_CODE_VERSION=")), "unknown")
+
+
 def check_quiet() -> None:
     """Refuse to go on while someone would lose work."""
     running = _running()

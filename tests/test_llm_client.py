@@ -245,3 +245,12 @@ async def test_model_digests_lists_names_with_and_without_latest() -> None:
             digests = await client.model_digests()
 
     assert digests == {"gemma4:31b": "d1", "mistral:latest": "d2", "mistral": "d2"}
+
+
+async def test_server_version_never_fails_a_report() -> None:
+    url = "http://ollama.local:11434/api/version"
+    with aioresponses() as mocked:
+        mocked.get(url, status=200, payload={"version": "0.40.22"})
+        mocked.get(url, status=404)
+        async with OllamaClient(base_url="http://ollama.local:11434") as client:
+            assert [await client.server_version(), await client.server_version()] == ["0.40.22", "unknown"]

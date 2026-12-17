@@ -15,7 +15,7 @@ It is the next generation of [Monkey](https://github.com/chenjohnosu/monkey) and
 person. **Monkey NG is a web application for a small research team**, built on [Open WebUI](https://github.com/open-webui/open-webui) and
 [Ollama](https://ollama.com), and it keeps a record of how every report was made.
 
-**Version 1.04.** See the [changes](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
+**Version 1.05.** See the [changes](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
 
 ## Why Monkey NG
 
@@ -41,7 +41,7 @@ PC and changes only when you change it.
 - **Private:** interviews are analyzed on your PC and are not sent to a cloud AI service.
 - **Stable:** the model is a file. It stays the same for the whole study unless you replace it.
 - **Traceable:** every report records the exact model, settings, prompts, answers and sources, so a finding can be followed back to the text.
-- **Repeatable later:** archive the model files and the software version with your study. Years later you can restore them and analyze old or new data under
+- **Repeatable later:** one command archives the model and the software version with your study. Years later you can restore them and analyze old or new data under
   the same conditions. Expect comparable results, not identical wording.
 - **Checked:** analyses read documents to the end, and listed quotes are compared with the source text. Any that differ are marked.
 

@@ -412,6 +412,7 @@ async def produce_report(
     on_step: Callable[[int], None],
     progress: ProgressCallback,
     created: datetime | None = None,
+    ollama_version: str = "",
 ) -> tuple[ArtifactNames, ProvenanceRecord]:
     """Run a preset while recording provenance; write the report, provenance JSON and zip."""
     preset = PRESETS[preset_key]
@@ -456,6 +457,8 @@ async def produce_report(
         docs=final_docs,
         originals=originals,
     )
+    if ollama_version:
+        record.system["ollama"] = ollama_version
     intermediate = {
         f"documents/{i + 1:03d}.json": d.model_dump_json(indent=2) for i, d in enumerate(final_docs)
     }

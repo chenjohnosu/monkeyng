@@ -61,6 +61,7 @@ async def test_report_run_writes_mirrored_provenance(tmp_path: Path, lexicon_dir
                 on_step=lambda i: None,
                 progress=lambda m: None,
                 created=datetime(2026, 12, 10, 14, 32, tzinfo=UTC),
+                ollama_version="0.40.22",
             )
 
     out = tmp_path / "out"
@@ -78,6 +79,7 @@ async def test_report_run_writes_mirrored_provenance(tmp_path: Path, lexicon_dir
     assert data["format_version"] == "1.0"
     assert data["job"] == "J0042"
     assert data["code_version"] == "abc123"
+    assert data["system"]["ollama"] == "0.40.22"
     assert data["report"] == {"path": names.report, "sha256": sha256_bytes(report_bytes)}
     step_events = [(e["step"], e["phase"]) for e in data["events"] if e["kind"] == "step"]
     assert step_events == [

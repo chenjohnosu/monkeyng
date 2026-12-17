@@ -100,6 +100,15 @@ class OllamaClient:
                 digests.setdefault(name.removesuffix(":latest"), digest)
         return digests
 
+    async def server_version(self) -> str:
+        """Return Ollama's version, or "unknown"; a report must not fail over it."""
+        try:
+            async with self._session_or_new().get(f"{self.base_url}/api/version") as response:
+                response.raise_for_status()
+                return str((await response.json()).get("version") or "unknown")
+        except (aiohttp.ClientError, TimeoutError, ValueError, AttributeError):
+            return "unknown"
+
     def _record_call(
         self,
         payload: dict[str, Any],

@@ -15,6 +15,8 @@
     delete-job NUMBER             delete a job, its report and its files for good
     backup | backups              make a backup now | list the backups
     restore FILE                  replace all data with a backup
+    archive-model --to FOLDER     keep the model and the live code for a study, and check the copy
+    check-archive FOLDER          check that an archive is still intact
     update | rollback             install the code in this folder | go back to the version before
 
 The backup folder is MONKEY_BACKUP_DIR in .env, or --to.
@@ -36,10 +38,11 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
-    from scripts import backup, certificates, update
+    from scripts import backup, certificates, model_archive, update
 else:
     import backup  # type: ignore[import-not-found, no-redef]
     import certificates  # type: ignore[import-not-found, no-redef]
+    import model_archive  # type: ignore[import-not-found, no-redef]
     import update  # type: ignore[import-not-found, no-redef]
 
 REPO = Path(__file__).resolve().parent.parent
@@ -98,9 +101,24 @@ def _check_report(number: int) -> int:
     return done.returncode
 
 
+def _powershell() -> str:
+    """Return the path of PowerShell as seen from WSL."""
+    return shutil.which("powershell.exe") or "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+
+
+def _archive_model(options: argparse.Namespace) -> None:
+    """Archive the model with the code that is running now."""
+    code = update.live_version()
+    if code == "unknown" or code.endswith("-modified"):
+        raise AdminError("The running version is not a saved one. Commit the code, run update, and try again.")
+    models = options.models or model_archive.find_models_folder(_powershell())
+    folder = model_archive.archive(options.model, models, options.to, code)
+    print(f"Archived and checked: {folder}\nREADME.txt in it says how to use it again.")
+
+
 def ollama_limit_warnings() -> list[str]:
     """Report missing Ollama memory limits on a Windows PC; without them PC memory fills up."""
-    shell = shutil.which("powershell.exe") or "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+    shell = _powershell()
     if not Path(shell).is_file():
         return []
     names = ",".join(f"'{name}'" for name in OLLAMA_LIMITS)
@@ -217,6 +235,11 @@ def _parser() -> argparse.ArgumentParser:
     for name in ("backup", "backups", "update"):
         commands.add_parser(name).add_argument("--to", type=Path)
     commands.add_parser("restore").add_argument("file", type=Path)
+    item = commands.add_parser("archive-model")
+    item.add_argument("--to", type=Path, required=True, help="for example an external drive: /mnt/e/archive")
+    item.add_argument("--model", default=MODEL)
+    item.add_argument("--models", type=Path, help="Ollama's models folder, if it is not found by itself")
+    commands.add_parser("check-archive").add_argument("folder", type=Path)
     for name in ("https", "users", "jobs", "rollback"):
         commands.add_parser(name)
     return parser
@@ -262,6 +285,11 @@ def _run(options: argparse.Namespace) -> int:
     elif command == "restore":
         file = options.file if options.file.exists() else _backup_folder(None) / options.file
         return backup.main(["restore", str(file)])
+    elif command == "archive-model":
+        _archive_model(options)
+    elif command == "check-archive":
+        info = model_archive.verify(options.folder)
+        print(f"Intact: {info['model']} ({info['digest'][:12]}) and monkeyNG {info['code'][:7]}, archived on {info['date']}.")
     elif command == "update":
         return update.main(["--backup-to", str(_backup_folder(options.to))])
     else:
@@ -277,7 +305,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     try:
         return _run(options)
-    except (AdminError, update.UpdateError, certificates.CertificateError, OSError, subprocess.CalledProcessError) as exc:
+    except (AdminError, update.UpdateError, certificates.CertificateError, model_archive.ArchiveError, OSError, subprocess.CalledProcessError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
