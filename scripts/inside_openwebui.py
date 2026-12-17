@@ -44,7 +44,23 @@ CONFIG: Json = {
     "rag.top_k": 15,
     "rag.top_k_reranker": 10,
     "system_model.autocomplete.enable": False,
+    "ui.enable_community_sharing": False,  # its button uploads a chat to a public website
 }
+# Settings that can send text outside this PC; setup warns about them and leaves them alone.
+OUTSIDE = {
+    "web.search.enable": "web search",
+    "image_generation.enable": "image generation",
+    "images.edit.enable": "image editing",
+    "audio.stt.engine": "a speech recognition service",
+    "audio.tts.engine": "a speech output service",
+    "rag.embedding_engine": "a document search service",
+    "rag.reranking_engine": "a document ranking service",
+    "rag.content_extraction_engine": "a document reading service",
+    "tool_server.connections": "outside tool servers",
+    "google_drive.enable": "Google Drive",
+    "onedrive.enable": "OneDrive",
+}
+OPENAI = ("openai.enable", "openai.api_keys", "openai.api_base_urls")
 # What every member may do. Sharing is with chosen people; sharing with everyone stays off.
 PERMISSIONS = (("workspace", "knowledge"), ("sharing", "knowledge"), ("features", "notes"))
 
@@ -65,6 +81,15 @@ def config_updates(current: Json) -> Json:
     if permissions != current.get("user.permissions"):
         updates["user.permissions"] = permissions
     return updates
+
+
+def outside_warnings(current: Json) -> list[str]:
+    """Name the settings that may send text to an outside service; never show keys or addresses."""
+    found = [what for key, what in OUTSIDE.items() if current.get(key)]
+    urls = [url for url in current.get("openai.api_base_urls") or [] if url and "api.openai.com" not in url]
+    if current.get("openai.enable") and (any(current.get("openai.api_keys") or []) or urls):
+        found.insert(0, "models of another provider")
+    return [f"Open WebUI has {what} turned on. It may send text outside this PC; see Admin Settings." for what in found]
 
 
 def grants_with_public(grants: list[Json]) -> list[Json]:
@@ -120,7 +145,7 @@ class Setup:
     async def _config(self) -> None:
         from open_webui.models.config import Config
 
-        keys = (*CONFIG, "ui.banners", "user.permissions", "rag.embedding_model")
+        keys = (*CONFIG, "ui.banners", "user.permissions", "rag.embedding_model", *OUTSIDE, *OPENAI)
         current = await Config.get_many(*keys)
         updates = config_updates(current)
         for key, value in updates.items():
@@ -130,6 +155,7 @@ class Setup:
         self.restart |= any(key.startswith("ollama.") for key in updates)
         if updates and self.apply:
             await Config.upsert(updates)
+        self.warnings += outside_warnings(current)
         if current.get("rag.embedding_model") != EMBEDDING:
             self.warnings.append(
                 f"The document search model is {current.get('rag.embedding_model')}, not {EMBEDDING}. It was left "

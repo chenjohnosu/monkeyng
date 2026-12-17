@@ -67,18 +67,20 @@ MAP_REDUCE_SYNTHESIS_PROMPT: str = (
 )
 
 SENTIMENT_DOCUMENT_PROMPT: str = (
-    "Analyze the sentiment of the corpus below. {aspects_clause} Return overall_polarity (a "
-    "label), overall_score (a number from -1 to 1), confidence (a number from 0 to 1), and "
-    "rationale (a short explanation). Also return aspects, a list where each entry has aspect, "
-    "polarity, score, evidence_quote, and source_file.\n\n"
+    "Analyze the sentiment of the corpus below. {aspects_clause} Return aspects, a list "
+    "where each entry has aspect, source_file, evidence_quote, polarity, and score. Then return "
+    "rationale (a short explanation), overall_polarity (a label), overall_score (a number from -1 "
+    "to 1), and confidence (a number from 0 to 1).\n\n"
     "Corpus:\n{corpus_text}"
 )
 
 STANCE_ENTITY_PROMPT: str = (
     "Analyze the stance of the corpus below with respect to the entities of interest. "
-    "{entities_clause} Return entities, a list where each entry has entity, stance, intensity "
-    "(a number from 0 to 1), key_drivers, verbatim_quote (copied word for word from the corpus), "
-    "and source_file. Also return synthesis, a short narrative tying the stances together.\n\n"
+    "{entities_clause} Return entities, a list where each entry has entity, source_file, "
+    "verbatim_quote (copied word for word from the corpus), key_drivers, stance, and intensity (a "
+    "number from 0 to 1). stance is the speaker's attitude toward the entity itself: supportive if "
+    "they like or defend it, critical if they dislike it or want it gone, ambivalent if both, "
+    "neutral if neither. Also return synthesis, a short narrative tying the stances together.\n\n"
     "Corpus:\n{corpus_text}"
 )
 
@@ -101,8 +103,8 @@ QDA_AXIAL_PROMPT: str = (
 QDA_CATEGORIZE_PROMPT: str = (
     "Assign each document to the one category below that fits it best as a whole. Categories: "
     "{categories}. Return assignments, a list with exactly one entry per document, where each "
-    "entry has doc_id, file_name, assigned_category, confidence, rationale, and "
-    "supporting_excerpt. Also return category_counts, mapping each category to the number of "
+    "entry has doc_id, file_name, supporting_excerpt, rationale, "
+    "assigned_category, and confidence. Also return category_counts, mapping each category to the number of "
     "documents assigned to it.\n\n"
     "Documents:\n{documents}"
 )

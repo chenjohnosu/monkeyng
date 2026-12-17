@@ -1,5 +1,17 @@
 # Changes
 
+## 1.02 (2026-12-16)
+
+**Fixed: a label could contradict its quote.** Stance could call "it would be the first thing to go" supportive, because the model chose the label
+before it wrote down the evidence. Stance, Sentiment and Sort into categories now take the evidence first and the label last. In older reports, compare
+these labels with the quotes next to them: the quote check only confirms the words.
+
+- **New command:** `sudo scripts/admin.py check-report N` checks a finished report on this PC. It prints only counts, which are safe to share, and adds
+  a private review page to the report.
+- **Nothing leaves the PC by accident:** `setup` turns off Open WebUI's button that uploads a chat to its public website, and warns when web search,
+  models of another provider or another outside service is turned on.
+- Development and tests use only made-up interviews.
+
 ## 1.01 (2026-12-16)
 
 **Fixed: six analyses worked only from summaries.** Codebook, Interpretation, Personas, Stance, Timeline and Comparison read a summary of

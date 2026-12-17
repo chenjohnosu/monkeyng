@@ -3,6 +3,7 @@
   "in_every_interview": {"mistaken for the rental company": ["rental", "corvane", "租赁"]},
   "said_once": {"file": "Interview_B.md", "theme": "tool safety", "words": ["safe", "blade", "injur", "inspect"]},
   "opposite_views": {
+    "labels": {"Interview_A.md": "supportive", "Interview_B.md": "critical", "Interview_C.md": "neutral"},
     "anvil": {
       "Interview_A.md": "So please keep the anvil, whatever else you change.",
       "Interview_B.md": "If it were up to me the anvil would be the first thing to go.",

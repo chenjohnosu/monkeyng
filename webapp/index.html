@@ -170,6 +170,9 @@ function showJob(job) {
     actions.appendChild(make("a", "Open report", { href: base + "/report", target: "_blank", rel: "noopener" }));
     actions.appendChild(make("a", "Download report", { href: base + "/files/report" }));
   }
+  if (job.files.includes("review")) {
+    actions.appendChild(make("a", "Open review", { href: base + "/review", target: "_blank", rel: "noopener" }));
+  }
   if (job.files.includes("provenance")) {
     actions.appendChild(make("a", "View provenance", { href: base + "/provenance", target: "_blank", rel: "noopener" }));
     actions.appendChild(make("a", "Provenance JSON", { href: base + "/files/provenance" }));

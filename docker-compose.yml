@@ -17,6 +17,7 @@ services:
       - ENABLE_API_KEYS=false                           # people and tools use the Open WebUI login
       - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY:?Set WEBUI_SECRET_KEY in .env}
       - ENABLE_SIGNUP=false
+      - ENABLE_COMMUNITY_SHARING=false                  # its button uploads a chat to a public website
       - WEBUI_SESSION_COOKIE_SECURE=true                # browsers send the login over HTTPS only
       - WEBUI_AUTH_COOKIE_SECURE=true
       - DEFAULT_USER_ROLE=pending

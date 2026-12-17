@@ -11,6 +11,7 @@
     role EMAIL user|admin|pending change what an account may do; pending blocks it
     jobs                          list all reports and jobs
     cancel-job NUMBER             stop a waiting or running job
+    check-report NUMBER           check a finished report; prints only counts that are safe to share
     delete-job NUMBER             delete a job, its report and its files for good
     backup | backups              make a backup now | list the backups
     restore FILE                  replace all data with a backup
@@ -81,6 +82,20 @@ def _jobs(method: str, path: str) -> str:
     if not code.startswith("2"):
         raise AdminError(text or f"The report service answered {code}.")
     return text
+
+
+def _check_report(number: int) -> int:
+    """Check a report inside the report service. Its error output may quote documents, so it is not shown."""
+    print("Checking with the local model. This can take several minutes, and chat may wait.", flush=True)
+    done = subprocess.run(
+        ["docker", "exec", "monkey-reports", "python", "-m", "webapp.report_check", str(number)],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=False,
+    )
+    print(done.stdout.strip() or "The check did not start. Is monkey-reports running?")
+    if not done.returncode:
+        print("\nThe lines above hold no document text and are safe to share. If the report has provenance, its private "
+              "review is on the Reports page: Open review.")
+    return done.returncode
 
 
 def ollama_limit_warnings() -> list[str]:
@@ -197,7 +212,7 @@ def _parser() -> argparse.ArgumentParser:
     item = commands.add_parser("role")
     item.add_argument("email")
     item.add_argument("role", choices=("user", "admin", "pending"))
-    for name in ("cancel-job", "delete-job"):
+    for name in ("cancel-job", "delete-job", "check-report"):
         commands.add_parser(name).add_argument("number", type=int)
     for name in ("backup", "backups", "update"):
         commands.add_parser(name).add_argument("--to", type=Path)
@@ -234,6 +249,8 @@ def _run(options: argparse.Namespace) -> int:
     elif command == "cancel-job":
         _jobs("POST", f"/jobs/{options.number}/cancel")
         print("Cancelled.")
+    elif command == "check-report":
+        return _check_report(options.number)
     elif command == "delete-job":
         _confirm(f"This deletes job {options.number} with its report and files for good.", "delete")
         _jobs("DELETE", f"/jobs/{options.number}")

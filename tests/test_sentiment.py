@@ -9,6 +9,7 @@ import pytest
 from monkey_core.llm_client import OllamaClient
 from monkey_core.models import ParsedDocument
 from monkey_core.parser import parse_text
+from monkey_core.qda import DeductiveAssignment
 from monkey_core.sentiment import (
     AspectSentiment,
     DocumentSentiment,
@@ -121,3 +122,15 @@ async def test_live_ollama_bilingual_sentiment_smoke() -> None:
         res = await analyze_sentiment([en_doc, zh_doc], llm)
 
     assert res.data["overall_polarity"] in {"positive", "negative", "neutral", "mixed"}
+
+
+def test_the_model_gives_its_evidence_before_the_label() -> None:
+    """With the label first, the real model called "I never liked it" supportive."""
+    for model, evidence, label in (
+        (EntityStanceItem, "verbatim_quote", "stance"),
+        (AspectSentiment, "evidence_quote", "polarity"),
+        (DocumentSentiment, "rationale", "overall_polarity"),
+        (DeductiveAssignment, "rationale", "assigned_category"),
+    ):
+        fields = list(model.model_json_schema()["properties"])
+        assert fields.index(evidence) < fields.index(label)

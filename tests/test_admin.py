@@ -107,3 +107,13 @@ def test_the_backup_folder_comes_from_env(monkeypatch: pytest.MonkeyPatch, tmp_p
         admin._backup_folder(None)
     (tmp_path / ".env").write_text("WEBUI_SECRET_KEY=x\nMONKEY_BACKUP_DIR=/mnt/c/b\n")
     assert admin._backup_folder(None) == Path("/mnt/c/b")
+
+
+def test_setup_warns_about_outside_services_without_showing_keys() -> None:
+    fresh = {"openai.enable": True, "openai.api_keys": [""], "openai.api_base_urls": ["https://api.openai.com/v1"],
+             "web.search.enable": False, "audio.stt.engine": "", "tool_server.connections": []}
+    assert inside_openwebui.outside_warnings(fresh) == []
+    warnings = inside_openwebui.outside_warnings(
+        {**fresh, "openai.api_keys": ["sk-secret"], "web.search.enable": True, "audio.stt.engine": "openai"}
+    )
+    assert len(warnings) == 3 and "secret" not in " ".join(warnings)

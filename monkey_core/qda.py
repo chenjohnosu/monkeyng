@@ -62,12 +62,13 @@ class AxialClusterOutput(BaseModel):
 class DeductiveAssignment(BaseModel):
     """Per-document deductive category assignment with rationale and confidence."""
 
+    # The model fills in the fields in this order: the evidence comes before the category.
     doc_id: str
     file_name: str
+    supporting_excerpt: str
+    rationale: str
     assigned_category: str
     confidence: float = Field(ge=0.0, le=1.0)
-    rationale: str
-    supporting_excerpt: str
 
 
 class CategorizeOutput(BaseModel):

@@ -74,12 +74,26 @@ Everything is done on this PC with `sudo`; no web page is needed.
 | `role EMAIL user` (or `admin`, `pending`) | Changes what the account may do; `pending` blocks it |
 | `https`, `https-request`, `https-install` | See [HTTPS](#https) |
 | `jobs`, `cancel-job N`, `delete-job N` | Lists, stops or deletes reports |
+| `check-report N` | Checks a finished report, see below |
 | `setup`, `setup --check` | Applies or checks the settings |
 | `backup`, `backups`, `restore FILE` | See below |
 | `update`, `rollback` | See below |
 
 Members of the PC's `docker` group can do the same without `sudo`, so give that group to administrators only. Web accounts with the administrator
 role can still change settings in Open WebUI, and see all reports on the report page.
+
+### Check a report without showing it to anyone
+
+`sudo scripts/admin.py check-report N` checks report N on this PC with the local model. Use it when a developer or an outside assistant has to know
+whether the analysis works, but may not see the documents.
+
+- **It prints only fixed sentences and numbers**, such as `Quotes not word for word: 0`: no names, file names or quotes, so you can pass it on. For a
+  failed job it gives the type of error and the place in the code, never the message.
+- **The private review** appears on the Reports page as **Open review**. It shows every doubtful result with its quote, and ten random results for you
+  to judge. It quotes the documents, so do not share it. It is deleted with the report.
+
+It checks that quotes are word for word, that every document was read to its end, that labels fit their quotes, and that no code was lost when parts
+were joined. The local model can repeat its own mistakes, so judge the ten results yourself.
 
 ## HTTPS
 

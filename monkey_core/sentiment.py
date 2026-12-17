@@ -27,35 +27,36 @@ Polarity = Literal["positive", "negative", "neutral", "mixed"]
 StanceLabel = Literal["supportive", "critical", "neutral", "ambivalent"]
 
 
+# The model fills in the fields in this order: the evidence comes first, so that the label follows from it.
 class AspectSentiment(BaseModel):
     """Aspect-level bilingual sentiment assessment with verbatim supporting quote."""
 
     aspect: str
+    source_file: str
+    evidence_quote: str
     polarity: Polarity
     score: float = Field(ge=-1.0, le=1.0)
-    evidence_quote: str
-    source_file: str
 
 
 class DocumentSentiment(BaseModel):
     """Corpus or document-level sentiment distribution with aspect breakdown."""
 
+    aspects: list[AspectSentiment] = Field(default_factory=list)
+    rationale: str
     overall_polarity: Polarity
     overall_score: float = Field(ge=-1.0, le=1.0)
     confidence: float = Field(ge=0.0, le=1.0)
-    rationale: str
-    aspects: list[AspectSentiment] = Field(default_factory=list)
 
 
 class EntityStanceItem(BaseModel):
     """Named-entity or brand stance assessment with intensity, key drivers, and verbatim quote."""
 
     entity: str
+    source_file: str
+    verbatim_quote: str
+    key_drivers: list[str] = Field(default_factory=list)
     stance: StanceLabel
     intensity: float = Field(ge=0.0, le=1.0)
-    key_drivers: list[str] = Field(default_factory=list)
-    verbatim_quote: str
-    source_file: str
 
 
 class EntityStanceReport(BaseModel):

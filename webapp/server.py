@@ -32,6 +32,7 @@ _FILES = {
     "report": ("_report.html", "text/html"),
     "provenance": ("_provenance.json", "application/json"),
     "bundle": ("_provenance.zip", "application/zip"),
+    "review": ("_review.html", "text/html"),  # made by scripts/admin.py check-report
 }
 
 
@@ -395,6 +396,17 @@ async def provenance(request: web.Request) -> web.StreamResponse:
     )
 
 
+async def review(request: web.Request) -> web.StreamResponse:
+    """Show the private review page of a checked report."""
+    _, job = await _job(request)
+    path, content_type = _finished(request, job, "review")
+    return web.Response(
+        text=path.read_text(encoding="utf-8"),
+        content_type=content_type,
+        headers={"Content-Security-Policy": "sandbox allow-modals; default-src 'none'; style-src 'unsafe-inline'"},
+    )
+
+
 async def download(request: web.Request) -> web.StreamResponse:
     """Download the report, the provenance JSON or the provenance zip."""
     _, job = await _job(request)
@@ -461,6 +473,7 @@ def create_app(
     add("POST", f"/api/jobs/{number}/cancel", cancel_job)
     add("GET", f"/jobs/{number}/report", report)
     add("GET", f"/jobs/{number}/provenance", provenance)
+    add("GET", f"/jobs/{number}/review", review)
     add("GET", f"/jobs/{number}/errors", error_log)
     add("GET", f"/jobs/{number}/files/{{kind:report|provenance|bundle}}", download)
     return app

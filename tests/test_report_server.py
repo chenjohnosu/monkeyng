@@ -282,3 +282,16 @@ async def test_a_finished_report_goes_to_notes_and_is_deleted_there(site: Site) 
     assert (await ann.get("/api/notes")).status == 204
     assert (await ann.get(f"/api/jobs/{number}")).status == 404
     assert not (site.root / f"J{number:04d}").exists()
+
+
+async def test_the_private_review_opens_only_for_its_owner(site: Site) -> None:
+    ann, bob = await site.browser("ann"), await site.browser("bob")
+    await _finish(ann, await _submit(ann))
+    await _text(await ann.get("/jobs/1/review"), 404)
+    report = next(site.root.rglob("*_report.html"))
+    report.with_name(report.name.replace("_report.", "_review.")).write_text("quotes", encoding="utf-8")
+    page = await ann.get("/jobs/1/review")
+    assert await _text(page) == "quotes"
+    assert page.headers["Content-Security-Policy"].startswith("sandbox")
+    assert "review" in (await (await ann.get("/api/jobs/1")).json())["files"]
+    await _text(await bob.get("/jobs/1/review"), 404)
