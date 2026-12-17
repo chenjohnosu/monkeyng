@@ -1,5 +1,13 @@
 # Changes
 
+## 1.04 (2026-12-16)
+
+**Members can work with research documents, and nothing more.** `setup` now turns off what Open WebUI offers ordinary members by default and research does not
+need: attaching web pages, web search, speech, image tools, running code and public sharing. Speech is included because some browsers send the text or
+sound to their maker. These limits do not apply to administrators.
+
+- README: what researchers can do, what the administrator has to check, and after which changes.
+
 ## 1.03 (2026-12-16)
 
 **Fixed: reports with a chart loaded the chart library from a website.** Opening one contacted `cdn.plot.ly`. No document text was sent, but code from

@@ -22,11 +22,11 @@ def test_settings_change_only_what_differs_and_then_nothing() -> None:
                                   "sharing": {"knowledge": False, "public_knowledge": False}}}
     updates = inside_openwebui.config_updates(fresh)
     assert updates["ui.banners"] == [other, inside_openwebui.BANNER]
-    assert updates["user.permissions"] == {
-        "workspace": {"knowledge": True, "tools": False},
-        "sharing": {"knowledge": True, "public_knowledge": False},
-        "features": {"notes": True},
-    }
+    allowed = {f"{group}.{name}" for group, names in updates["user.permissions"].items()
+               for name, value in names.items() if value}
+    assert allowed == {"workspace.knowledge", "sharing.knowledge", "features.notes"}
+    for group, name in inside_openwebui.DENIED:  # Open WebUI treats a missing entry as allowed
+        assert updates["user.permissions"][group][name] is False
     assert inside_openwebui.config_updates({**fresh, **updates}) == {}
 
 

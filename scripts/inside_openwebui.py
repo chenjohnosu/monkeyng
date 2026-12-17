@@ -65,6 +65,11 @@ OUTSIDE = {
 OPENAI = ("openai.enable", "openai.api_keys", "openai.api_base_urls")
 # What every member may do. Sharing is with chosen people; sharing with everyone stays off.
 PERMISSIONS = (("workspace", "knowledge"), ("sharing", "knowledge"), ("features", "notes"))
+# What members do not need, and what could reach outside this PC. Speech is here because some browsers send it to their maker.
+DENIED = (("chat", "web_upload"), ("chat", "stt"), ("chat", "tts"), ("chat", "call"), ("features", "web_search"),
+          ("features", "image_generation"), ("features", "video_generation"), ("features", "code_interpreter"),
+          ("features", "webhooks"), ("features", "api_keys"), ("sharing", "public_knowledge"), ("sharing", "public_chats"),
+          ("sharing", "open_chats"), ("sharing", "public_notes"))
 
 
 class InsideError(Exception):
@@ -80,6 +85,8 @@ def config_updates(current: Json) -> Json:
     permissions = copy.deepcopy(current.get("user.permissions") or {})
     for group, name in PERMISSIONS:
         permissions.setdefault(group, {})[name] = True
+    for group, name in DENIED:
+        permissions.setdefault(group, {})[name] = False
     if permissions != current.get("user.permissions"):
         updates["user.permissions"] = permissions
     return updates
@@ -159,7 +166,7 @@ class Setup:
         updates = config_updates(current)
         for key, value in updates.items():
             shown = {"ui.banners": "link to the report page", "user.permissions": "members may use and share "
-                     "knowledge bases, and use Notes"}.get(key, f"{key} = {value}")
+                     "knowledge bases, and use Notes; no web pages, web search, speech, images, code or public sharing"}.get(key, f"{key} = {value}")
             self.changes.append(f"Setting: {shown}")
         self.restart |= any(key.startswith("ollama.") for key in updates)
         if updates and self.apply:

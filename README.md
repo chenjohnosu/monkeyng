@@ -15,7 +15,7 @@ It is the next generation of [Monkey](https://github.com/chenjohnosu/monkey) and
 person. **Monkey NG is a web application for a small research team**, built on [Open WebUI](https://github.com/open-webui/open-webui) and
 [Ollama](https://ollama.com), and it keeps a record of how every report was made.
 
-**Version 1.03.** See the [changes](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
+**Version 1.04.** See the [changes](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
 
 ## What is different from Monkey
 
@@ -82,17 +82,42 @@ We audited the code and the settings for anything that could send data out. The 
 | Warnings about web search, cloud models, cloud drives, and outside speech, image, document or tool services | Someone turning one on unnoticed | `setup --check` |
 | Sign-up and API keys off; new accounts wait for approval | Unknown people or programs getting in | `docker-compose.yml`, `setup` |
 | Collections private to their owner; sharing only with chosen people | Colleagues seeing data by accident | `setup` |
+| Web pages, web search, speech, images, code and public sharing off for members | A researcher reaching an outside service by accident | `setup` |
 | HTTPS for both pages | Others on the network reading the traffic | `Caddyfile` |
 
-### What you still have to do
+### Who does what
 
-- **Run `sudo scripts/admin.py setup --check`** after every change, and keep HTTPS on when anyone connects from another computer.
+**Researchers have nothing to configure or check.** With an ordinary account they can:
+
+- upload research documents to their own private collections, and share a collection with colleagues they choose
+- ask questions about those documents in chat
+- request reports, and read, download or delete their own
+
+They cannot change settings, turn on an outside service, or see another person's documents or reports unless these are shared with them. Attaching web
+pages, web search, speech, image tools, running code and public sharing are turned off for them. A document is visible to the person who uploaded it, the
+colleagues they chose, and the administrators.
+
+**The administrator looks after the system.** This is the person who installed it and can use `sudo` on the PC. Administrators can see all reports and
+the documents used in them, and the limits above do not apply to their accounts. Give this role to as few people as possible, and use an ordinary account for research.
+
+### What the administrator has to do
+
+- **Check the settings after changing the system.** Uploading documents, chatting and running reports are not changes. These are:
+  - updating Monkey NG, Open WebUI or Ollama
+  - restoring a backup
+  - changing anything in Open WebUI's **Admin Settings**, or in `.env` or `docker-compose.yml`
+
+  Then run `sudo scripts/admin.py setup --check`. It takes a few seconds, changes nothing, and does not open any documents. It compares the settings with
+  the list above and answers "Everything is already set", or names what differs. `sudo scripts/admin.py setup` puts back the settings that differ. A
+  warning about an outside service has to be dealt with by hand, in Admin Settings.
+- **Keep HTTPS on** when anyone connects from another computer.
 - **Encrypt the disk**, and keep the backup folder out of folders that sync to a cloud. Backups contain participant data and are not encrypted.
 - **Expect some downloads.** Installing, updating and the first use of some features fetch programs and models. They send no documents.
 - **Know the limit.** An administrator can still turn outside services on, and the containers can reach the internet. If your rules require a hard
   barrier, block their outgoing traffic.
-- **Get approval.** These measures support an IRB application; they do not replace one. [Text for an IRB application](docs/irb/Monkey_NG_IRB_Text.docx)
-  has short descriptions to paste into your form.
+
+**The principal investigator gets the approval.** These measures support an IRB application; they do not replace one. [Text for an IRB
+application](docs/irb/Monkey_NG_IRB_Text.docx) has short descriptions to paste into your form.
 
 ### Participant data and the development of this software
 
