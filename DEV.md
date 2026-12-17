@@ -35,3 +35,6 @@ docker build --target dev -t monkeyng-dev . && docker run --rm -w /app/monkeyNG 
 - After changing `monkey_core/provenance.py`, regenerate `docs/provenance.schema.json` with `scripts/export_provenance_schema.py`.
 - The base image is pinned, and monkeyNG relies on Open WebUI's internals: test a new version on a throwaway copy first.
 - Never commit `.env`, research documents, or text from them, including in tests.
+- Develop, test and write examples only with the made-up interviews in `tests/fixtures/interviews/`. Everything in them is invented, and `answers.json` says
+  what an analysis should find. To check the real model against it (about 15 minutes):
+  `MONKEY_RUN_LIVE_OLLAMA=1 .venv/bin/pytest tests/test_made_up_interviews.py -m integration`

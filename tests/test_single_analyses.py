@@ -23,7 +23,7 @@ from webapp import pipeline
 from webapp.pipeline import ENRICH, PRESETS, Preset, Section, Settings, run_preset
 
 DOCS = [
-    parse_text("ALPHA text about the clinic.", file_name="a.md"),
+    parse_text("ALPHA text about the museum.", file_name="a.md"),
     parse_text("BETA text about the harbor.", file_name="b.md"),
 ]
 

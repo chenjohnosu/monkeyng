@@ -58,7 +58,7 @@ def test_single_doc_automatically_lowers_min_cooccurrence_to_one(
 
 def test_documents_without_linked_keywords_still_give_a_chart(lexicon_dir: Path) -> None:
     """Two very short documents share no keyword pairs, so the network has nodes but no edges."""
-    texts = ("The battery warranty is confusing.", "The harbor clinic moved in spring.")
+    texts = ("The battery warranty is confusing.", "The harbor museum moved in spring.")
     docs = [parse_text(text, file_name=f"{i}.md", doc_id=str(i)) for i, text in enumerate(texts)]
     result = analyze_corpus_network(docs, BilingualTokenizer(lexicon_dir))
     assert result.data["node_count"] > 0
