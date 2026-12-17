@@ -91,7 +91,8 @@ We audited the code and the settings for anything that could send data out. The 
 - **Expect some downloads.** Installing, updating and the first use of some features fetch programs and models. They send no documents.
 - **Know the limit.** An administrator can still turn outside services on, and the containers can reach the internet. If your rules require a hard
   barrier, block their outgoing traffic.
-- **Get approval.** These measures support an IRB application; they do not replace one.
+- **Get approval.** These measures support an IRB application; they do not replace one. [Text for an IRB application](docs/irb/Monkey_NG_IRB_Text.docx)
+  has short descriptions to paste into your form.
 
 ### Participant data and the development of this software
 
@@ -167,6 +168,7 @@ Language models make mistakes. Monkey NG helps you check them, but it does not r
 ## Documentation
 
 - [User guide](docs/user_guide/): getting started, and adding team members
+- [Text for an IRB application](docs/irb/Monkey_NG_IRB_Text.docx): descriptions of the system to paste into your form
 - [INSTALL.md](INSTALL.md): install, administer, update, back up and restore
 - [ARCH.md](ARCH.md): how it is built, and how Monkey became Monkey NG
 - [DEV.md](DEV.md): working on the code
