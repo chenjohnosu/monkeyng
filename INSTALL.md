@@ -160,6 +160,15 @@ sudo scripts/admin.py backups                 # the newest should be from today
 python3 scripts/backup.py verify FILE         # check every file in it
 ```
 
+**Archive the model for a study.** Backups do not hold the language model. To be able to repeat an analysis later, keep these with the study:
+- **The model:** quit Ollama and copy its models folder, normally `C:\Users\<you>\.ollama\models`. It holds every model on the PC, so it can be large.
+  To use the copy, set the Windows variable `OLLAMA_MODELS` to its folder and start Ollama. Reports record the model's fingerprint (digest), so you can check
+  that it is the same one.
+- **The software:** the version of monkeyNG (`git rev-parse HEAD`; reports record it too) and of Ollama (`ollama --version`; reports do not record this one).
+- **The provenance zip** of each report, with the sources, settings and prompts.
+
+Do not update the model, Ollama or monkeyNG in the middle of a study. If you have to, write down the date.
+
 ## Restore
 
 ```bash

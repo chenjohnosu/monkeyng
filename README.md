@@ -17,6 +17,20 @@ person. **Monkey NG is a web application for a small research team**, built on [
 
 **Version 1.04.** See the [changes](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
 
+## Why Monkey NG
+
+**The researcher controls the whole environment.** With a cloud AI service, the provider decides which model answers, can change or retire it in the
+middle of a study, and shows little of what happens in between. With Monkey NG, the model, its settings, the prompts and the software are on your own PC
+and change only when you change them.
+
+- **Stable:** the model is a file. It stays the same for the whole study unless you replace it.
+- **Traceable:** every report records the exact model, settings, prompts, answers and sources, so a finding can be followed back to the text.
+- **Repeatable later:** archive the model files and the software version with your study. Years later you can restore them and analyze old or new data under
+  the same conditions. Expect consistent results, not identical wording.
+- **Private:** interviews are analyzed on your PC and are not sent to a cloud AI service.
+
+Two limits: you can keep and examine how the model was used, but not everything it was trained on, and the interpretation is still yours to make and document.
+
 ## What is different from Monkey
 
 | | Monkey | Monkey NG |
