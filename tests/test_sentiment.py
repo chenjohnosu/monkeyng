@@ -61,43 +61,31 @@ async def test_analyze_sentiment_selective_and_aspects(
     assert len(res.citations) == 2
 
 
-async def test_analyze_stance_sweep_map_reduce(fake_llm: FakeLLMProvider) -> None:
-    """Verify analyze_stance with sweep=True runs batched MAP + REDUCE and populates EntityStanceReport."""
+async def test_stance_of_many_parts_becomes_one_report(fake_llm: FakeLLMProvider) -> None:
+    """Each part is read on its own, and one more call merges the reports."""
     docs: list[ParsedDocument] = [
-        parse_text(
-            f"Stance corpus document {index} body.",
-            file_name=f"d{index + 1}.md",
-            doc_id=f"d{index + 1}",
-        )
-        for index in range(4)
+        parse_text("Rebates helped. " * 20 + f"END{i}", file_name=f"d{i}.md", doc_id=f"d{i}")
+        for i in range(2)
     ]
-    fake_llm.set_text_factory(lambda _: "Intermediate stance notes")
-    fake_llm.enqueue_structured(
-        EntityStanceReport(
-            entities=[
-                EntityStanceItem(
-                    entity="Horizon Grid",
-                    stance="supportive",
-                    intensity=0.8,
-                    key_drivers=["rebates"],
-                    verbatim_quote="Rebates accelerated storage.",
-                    source_file="d1.md",
-                )
-            ],
-            synthesis="Overall supportive.",
-        )
+    item = EntityStanceItem(
+        entity="Horizon Grid",
+        stance="supportive",
+        intensity=0.8,
+        key_drivers=["rebates"],
+        verbatim_quote="Rebates helped.",
+        source_file="d0.md",
     )
+    for synthesis in ("part one", "part two", "Overall supportive."):
+        fake_llm.enqueue_structured(EntityStanceReport(entities=[item], synthesis=synthesis))
 
-    res = await analyze_stance(
-        docs,
-        fake_llm,
-        target_entities=["Horizon Grid"],
-        sweep=True,
-        batch_size=2,
-    )
+    res = await analyze_stance(docs, fake_llm, target_entities=["Horizon Grid"], part_tokens=100)
 
-    assert len(fake_llm.calls) == 3
-    assert res.retrieval_config["sweep"] is True
+    prompts = [call["prompt"] for call in fake_llm.calls]
+    assert len(prompts) == 3
+    assert "END0" in prompts[0] and "END1" in prompts[1]
+    assert "part one" in prompts[2] and "part two" in prompts[2]
+    assert res.data["synthesis"] == "Overall supportive."
+    assert "1 of 1 quotes are word for word" in res.summary_markdown
 
 
 async def test_sentiment_and_stance_empty_corpus_guard(fake_llm: FakeLLMProvider) -> None:

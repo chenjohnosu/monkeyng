@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from monkey_core.models import AnalysisResult, Citation, ParsedDocument
+from monkey_core.models import AnalysisResult, ParsedDocument
 from monkey_core.ports import LLMProvider
 from monkey_core.prompts import (
     SENTIMENT_DOCUMENT_PROMPT,
@@ -19,11 +19,8 @@ from monkey_core.prompts import (
 from monkey_core.quote_check import QuoteChecker
 from monkey_core.retrieval import (
     PART_TOKENS,
-    combine_results,
-    corpus_sweep_map_reduce,
-    fit_corpus_text,
-    select_document_summaries,
-    split_into_parts,
+    analyze_full_text,
+    documents_to_citations,
 )
 
 Polarity = Literal["positive", "negative", "neutral", "mixed"]
@@ -91,33 +88,19 @@ async def analyze_sentiment(
         else "Identify the primary substantive aspects automatically."
     )
 
-    parts = split_into_parts(
-        [(f"Document: {doc.file_name}", doc.markdown) for doc in docs], part_tokens
-    )
-    results: list[DocumentSentiment] = []
-    for part in parts:
-        prompt = render_prompt(
-            SENTIMENT_DOCUMENT_PROMPT, aspects_clause=aspects_clause, corpus_text=part
-        )
-        results.append(
-            await llm.generate_structured(
-                prompt, DocumentSentiment, system_prompt=SYSTEM_ANALYST, role="synthesis"
-            )
-        )
-    result = await combine_results(
-        results,
+    result, parts = await analyze_full_text(
+        docs,
         llm,
         DocumentSentiment,
-        task_instruction=(
-            "Each result below is the sentiment of one part of the same set of documents. Return the "
-            "sentiment of the whole set. Merge equal aspects, and copy evidence quotes and file names "
-            f"exactly. {aspects_clause}"
+        make_prompt=lambda part: render_prompt(
+            SENTIMENT_DOCUMENT_PROMPT, aspects_clause=aspects_clause, corpus_text=part
         ),
-        max_tokens=part_tokens,
+        merge_instruction=(
+            "Return the sentiment of the whole set. Merge equal aspects, and copy evidence quotes "
+            f"and file names exactly. {aspects_clause}"
+        ),
+        part_tokens=part_tokens,
     )
-    citations = [
-        Citation(file_name=doc.file_name, doc_id=doc.doc_id, excerpt=doc.markdown[:240]) for doc in docs
-    ]
 
     lines = [
         "# Sentiment Analysis",
@@ -146,8 +129,8 @@ async def analyze_sentiment(
         summary_markdown="\n".join(lines),
         model_id=llm.model_for_role("synthesis"),
         prompt_hash=prompt_hash(SENTIMENT_DOCUMENT_PROMPT, SYSTEM_ANALYST),
-        retrieval_config={"full_text": True, "parts": len(parts)},
-        citations=citations,
+        retrieval_config={"full_text": True, "parts": parts},
+        citations=documents_to_citations(docs),
     )
 
 
@@ -156,11 +139,9 @@ async def analyze_stance(
     llm: LLMProvider,
     *,
     target_entities: Sequence[str] | None = None,
-    sweep: bool = False,
-    batch_size: int = 15,
     part_tokens: int = PART_TOKENS,
 ) -> AnalysisResult:
-    """Extract named-entity EntityStanceReport via selective synthesis or map-reduce sweep."""
+    """Extract the stance toward named entities from the full text of every document."""
     if not docs:
         return AnalysisResult(
             plugin="stance",
@@ -176,32 +157,20 @@ async def analyze_stance(
         else "Identify the primary named entities and brands automatically."
     )
 
-    if sweep:
-        result, citations = await corpus_sweep_map_reduce(
-            docs,
-            llm,
-            task_instruction=f"Assess stance toward each target entity. {entities_clause}",
-            reduce_schema=EntityStanceReport,
-            batch_size=batch_size,
-            system_prompt=SYSTEM_ANALYST,
-        )
-    else:
-        entries = select_document_summaries(docs)
-        citations = [cit for _, _, cit in entries]
-        corpus_text = await fit_corpus_text(
-            [(f"Document: {doc.file_name} (doc_id={doc.doc_id})", summary) for doc, summary, _ in entries],
-            llm,
-            task_instruction=f"Note the stance toward each entity. {entities_clause}",
-            max_tokens=2 * part_tokens,
-        )
-        prompt = render_prompt(
-            STANCE_ENTITY_PROMPT,
-            entities_clause=entities_clause,
-            corpus_text=corpus_text,
-        )
-        result = await llm.generate_structured(
-            prompt, EntityStanceReport, system_prompt=SYSTEM_ANALYST, role="synthesis"
-        )
+    result, parts = await analyze_full_text(
+        docs,
+        llm,
+        EntityStanceReport,
+        make_prompt=lambda part: render_prompt(
+            STANCE_ENTITY_PROMPT, entities_clause=entities_clause, corpus_text=part
+        ),
+        merge_instruction=(
+            "Return the stance toward each entity over the whole set, with one entry per entity. Where "
+            "documents disagree, say so in the synthesis. Copy quotes and file names exactly. "
+            f"{entities_clause}"
+        ),
+        part_tokens=part_tokens,
+    )
 
     lines = ["# Entity Stance Analysis", ""]
     checker = QuoteChecker(docs)
@@ -222,8 +191,8 @@ async def analyze_stance(
         summary_markdown="\n".join(lines),
         model_id=llm.model_for_role("synthesis"),
         prompt_hash=prompt_hash(STANCE_ENTITY_PROMPT, SYSTEM_ANALYST),
-        retrieval_config={"prefer_synthesis": True, "sweep": sweep, "batch_size": batch_size},
-        citations=citations,
+        retrieval_config={"full_text": True, "parts": parts},
+        citations=documents_to_citations(docs),
     )
 
 

@@ -2,7 +2,8 @@
 
 | Version | Content |
 | --- | --- |
-| **1.00** | Current: team accounts, chat, queued reports with provenance, quote check, backups and administration on the PC |
+| **1.00** | Team accounts, chat, queued reports with provenance, quote check, backups and administration on the PC |
+| **1.01** | Current: every analysis reads the full text of every document; codebooks print checked quotes ([changes](../CHANGELOG.md)) |
 | **1.10** | SLURM scaling: run analyses on a cluster instead of the shared GPU |
 | **1.20** | New cognitive architectures, defined by the researcher |
 

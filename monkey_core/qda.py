@@ -21,12 +21,13 @@ from monkey_core.prompts import (
     prompt_hash,
     render_prompt,
 )
+from monkey_core.quote_check import QuoteChecker
 from monkey_core.retrieval import (
     PART_TOKENS,
+    analyze_full_text,
     chunks_to_citations,
-    corpus_sweep_map_reduce,
     dedupe_to_best_per_doc,
-    select_document_summaries,
+    documents_to_citations,
     split_into_parts,
 )
 
@@ -96,62 +97,71 @@ def _empty_result(plugin: str, template: str, llm: LLMProvider) -> AnalysisResul
     )
 
 
+def _cell(text: str) -> str:
+    """Make a text safe for one cell of a Markdown table."""
+    return " ".join(text.split()).replace("|", "\\|")
+
+
 async def generate_codebook(
     docs: Sequence[ParsedDocument],
     llm: LLMProvider,
     *,
     research_question: str = "",
     deductive_seed_codes: Sequence[str] | None = None,
-    sweep: bool = False,
-    batch_size: int = 15,
+    part_tokens: int = PART_TOKENS,
 ) -> AnalysisResult:
-    """Build a qualitative codebook (deductive seeds + inductive) with provenance citations."""
+    """Build a codebook with checked example quotes from the full text of every document."""
     if not docs:
         return _empty_result("qda_codebook", QDA_CODEBOOK_PROMPT, llm)
 
     seed = ", ".join(deductive_seed_codes) if deductive_seed_codes else "(none)"
-    if sweep:
-        instruction = (
-            "Build a qualitative codebook. Research question: "
-            f"{research_question}. Start from these seed codes: {seed}."
-        )
-        out, citations = await corpus_sweep_map_reduce(
-            docs,
-            llm,
-            task_instruction=instruction,
-            reduce_schema=CodebookOutput,
-            batch_size=batch_size,
-        )
-    else:
-        selected = select_document_summaries(docs, top_k_docs=len(docs))
-        corpus_text = "\n\n".join(
-            f"### Document: {doc.file_name} (doc_id={doc.doc_id})\n{summary}"
-            for doc, summary, _ in selected
-        )
-        citations = [cit for _, _, cit in selected]
-        prompt = render_prompt(
+    out, parts = await analyze_full_text(
+        docs,
+        llm,
+        CodebookOutput,
+        make_prompt=lambda part: render_prompt(
             QDA_CODEBOOK_PROMPT,
             research_question=research_question,
             seed_codes=seed,
-            corpus_text=corpus_text,
-        )
-        out = await llm.generate_structured(
-            prompt, CodebookOutput, system_prompt=SYSTEM_ANALYST, role="synthesis"
-        )
+            corpus_text=part,
+        ),
+        merge_instruction=(
+            "Build one qualitative codebook. Merge codes only when they mean the same thing, and keep "
+            "every other code, also one found in a single document. Copy one example_quote per code "
+            "exactly. In source_file, list every file named for the merged codes, separated by commas. "
+            f"Research question: {research_question}. Seed codes: {seed}."
+        ),
+        part_tokens=part_tokens,
+    )
 
-    lines = ["# Qualitative Codebook", "", "| Code | Definition | Source |", "| --- | --- | --- |"]
-    lines += [f"| {e.code} | {e.definition} | {e.source_file} |" for e in out.entries]
-    lines += ["", f"**Methodology note:** {out.methodology_note}"]
+    lines = ["# Qualitative Codebook", "", "| Code | Definition | Documents |", "| --- | --- | --- |"]
+    lines += [
+        f"| {_cell(e.code)} | {_cell(e.definition)} | {_cell(e.source_file)} |" for e in out.entries
+    ]
+    checker = QuoteChecker(docs)
+    quotes = []
+    for entry in out.entries:
+        quote = " ".join(entry.example_quote.split())
+        if quote:
+            found = checker.file_of(quote)
+            quotes.append(
+                f"- **{entry.code}**: “{quote}” ({found or entry.source_file})"
+                f"{checker.mark(quote, found or entry.source_file)}"
+            )
+    if quotes:
+        lines += ["", "## Example quotes", "", *quotes]
+    if checker.checked:
+        lines += ["", checker.summary()]
+    if out.methodology_note.strip():
+        lines += ["", f"**Methodology note:** {out.methodology_note}"]
     return AnalysisResult(
         plugin="qda_codebook",
-        data={
-            "entries": [e.model_dump() for e in out.entries],
-            "methodology_note": out.methodology_note,
-        },
+        data=out.model_dump(),
         summary_markdown="\n".join(lines),
         model_id=llm.model_for_role("synthesis"),
         prompt_hash=prompt_hash(QDA_CODEBOOK_PROMPT, SYSTEM_ANALYST),
-        citations=list(citations),
+        retrieval_config={"full_text": True, "parts": parts},
+        citations=documents_to_citations(docs),
     )
 
 
@@ -312,40 +322,26 @@ async def interpret_meta_synthesis(
     llm: LLMProvider,
     *,
     research_question: str = "",
-    sweep: bool = False,
-    batch_size: int = 15,
+    part_tokens: int = PART_TOKENS,
 ) -> AnalysisResult:
-    """Produce a corpus-wide Grounded Theory interpretation (core phenomenon and propositions)."""
+    """Interpret the whole study from the full text (core phenomenon and propositions)."""
     if not docs:
         return _empty_result("qda_interpret", QDA_INTERPRET_PROMPT, llm)
 
-    if sweep:
-        instruction = (
-            "Produce a higher-order interpretation of the study. Research question: "
-            f"{research_question}."
-        )
-        out, citations = await corpus_sweep_map_reduce(
-            docs,
-            llm,
-            task_instruction=instruction,
-            reduce_schema=InterpretOutput,
-            batch_size=batch_size,
-        )
-    else:
-        selected = select_document_summaries(docs, top_k_docs=len(docs))
-        citations = [cit for _, _, cit in selected]
-        corpus_summaries = "\n\n".join(
-            f"### {doc.file_name} (doc_id={doc.doc_id})\n{summary}"
-            for doc, summary, _ in selected
-        )
-        prompt = render_prompt(
-            QDA_INTERPRET_PROMPT,
-            research_question=research_question,
-            corpus_summaries=corpus_summaries,
-        )
-        out = await llm.generate_structured(
-            prompt, InterpretOutput, system_prompt=SYSTEM_ANALYST, role="synthesis"
-        )
+    out, parts = await analyze_full_text(
+        docs,
+        llm,
+        InterpretOutput,
+        make_prompt=lambda part: render_prompt(
+            QDA_INTERPRET_PROMPT, research_question=research_question, corpus_text=part
+        ),
+        merge_instruction=(
+            "Produce one higher-order interpretation of the study. Keep differences and exceptions "
+            "between the documents, with the names of the documents. "
+            f"Research question: {research_question}."
+        ),
+        part_tokens=part_tokens,
+    )
 
     lines = ["# Meta-Synthesis Interpretation", "", f"**Core phenomenon:** {out.core_phenomenon}", ""]
     lines += [f"- {t}" for t in out.cross_cutting_themes]
@@ -357,7 +353,8 @@ async def interpret_meta_synthesis(
         summary_markdown="\n".join(lines),
         model_id=llm.model_for_role("synthesis"),
         prompt_hash=prompt_hash(QDA_INTERPRET_PROMPT, SYSTEM_ANALYST),
-        citations=list(citations),
+        retrieval_config={"full_text": True, "parts": parts},
+        citations=documents_to_citations(docs),
     )
 
 

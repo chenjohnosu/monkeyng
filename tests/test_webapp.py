@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from monkey_core.parser import parse_text
 from webapp.pipeline import (
+    ENRICH,
     PRESETS,
     QUOTES,
     Section,
@@ -23,11 +24,12 @@ def test_report_escapes_untrusted_markup() -> None:
     assert 'src="http' not in report
 
 
-def test_long_corpus_triggers_quote_warning() -> None:
-    """Text beyond the context window is flagged rather than silently truncated."""
+def test_a_document_too_long_to_summarize_triggers_a_warning() -> None:
+    """Only summaries read a whole document in one request; the other steps read it in parts."""
     docs = [parse_text("word " * 5000, file_name="big.md")]
-    assert length_warnings(docs, (QUOTES,), num_ctx=1000)
-    assert not length_warnings(docs, (QUOTES,), num_ctx=100_000)
+    assert length_warnings(docs, (ENRICH,), num_ctx=1000)
+    assert not length_warnings(docs, (QUOTES,), num_ctx=1000)
+    assert not length_warnings(docs, (ENRICH,), num_ctx=100_000)
 
 
 def test_report_starts_with_embedded_logo() -> None:

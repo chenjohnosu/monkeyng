@@ -1,0 +1,13 @@
+# Plain HTTP instead of HTTPS, for a trusted internal network only: logins and documents are not encrypted.
+# Turn it on with this line in .env, and remove the line to go back to HTTPS:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.http.yml
+services:
+  open-webui:
+    environment:
+      - WEBUI_SESSION_COOKIE_SECURE=false   # browsers would not send a secure cookie over HTTP
+      - WEBUI_AUTH_COOKIE_SECURE=false
+  monkey-https:
+    volumes:
+      - ./Caddyfile.http:/etc/caddy/Caddyfile:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3100/logo.jpg"]

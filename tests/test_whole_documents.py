@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from monkey_core.cache import DiskStageCache
+from monkey_core.cogarc import EnrichOutput, StructureOutput, SynthesisOutput
 from monkey_core.models import AnalysisResult, ParsedDocument
 from monkey_core.parser import parse_text
 from monkey_core.practitioner import (
@@ -15,30 +18,35 @@ from monkey_core.practitioner import (
     PersonaSegmentOutput,
     QuoteMiningOutput,
     SubcorpusComparisonOutput,
+    TimelineEntry,
     TimelineOutput,
     VerbatimQuote,
-    compare_subcorpora,
     extract_entities,
     extract_timeline,
     mine_quotes,
-    segment_personas,
 )
 from monkey_core.provenance import ProvenanceRecorder, TruncationEvent, estimate_tokens, recording
-from monkey_core.qda import CategorizeOutput, DeductiveAssignment, categorize_deductive
+from monkey_core.qda import (
+    AxialClusterOutput,
+    CategorizeOutput,
+    CodebookOutput,
+    DeductiveAssignment,
+    InterpretOutput,
+    categorize_deductive,
+)
 from monkey_core.retrieval import (
     _split_text,
     combine_results,
     fit_corpus_text,
-    select_document_summaries,
     split_into_parts,
 )
 from monkey_core.sentiment import (
     DocumentSentiment,
     EntityStanceReport,
     analyze_sentiment,
-    analyze_stance,
 )
 from tests.fakes import FakeLLMProvider
+from webapp.pipeline import NETWORK, PRESETS, TOPICS, Preset, Settings, Step, run_preset
 
 PART = 300  # tokens; each long document below needs several parts
 
@@ -50,13 +58,6 @@ def _long_docs(count: int = 3) -> list[ParsedDocument]:
     return [
         parse_text(f"{filler}\n\nENDMARK{i}", file_name=f"d{i}.md", doc_id=f"d{i}") for i in range(count)
     ]
-
-
-def _summarized_docs(count: int) -> list[ParsedDocument]:
-    docs = [parse_text(f"Body {i}.", file_name=f"s{i}.md", doc_id=f"s{i}") for i in range(count)]
-    for i, doc in enumerate(docs):
-        doc.holistic_summary = f"SUMMARY{i}."
-    return docs
 
 
 def _model() -> FakeLLMProvider:
@@ -71,6 +72,12 @@ def _model() -> FakeLLMProvider:
         TimelineOutput(),
         SubcorpusComparisonOutput(executive_summary="e"),
         CategorizeOutput(assignments=[]),
+        CodebookOutput(entries=[]),
+        InterpretOutput(core_phenomenon="c", synthesis_narrative="n"),
+        AxialClusterOutput(axial_theme="t", core_relationship="r", supporting_summary="s"),
+        StructureOutput(themes=["t"]),
+        EnrichOutput(hypothetical_question="q?"),
+        SynthesisOutput(holistic_summary="New summary."),
     ]
     for answer in answers:
         llm.set_structured_factory(type(answer), lambda prompt, answer=answer: answer)
@@ -104,27 +111,48 @@ async def test_full_text_analyses_read_to_the_end(analysis: Analysis) -> None:
     assert not [event for event in recorder.events if isinstance(event, TruncationEvent)]
 
 
-@pytest.mark.parametrize("part_tokens", [8000, 20], ids=["fits", "needs-notes"])
+ALL_STEPS = sorted({step for preset in PRESETS.values() for step in preset.steps}, key=lambda s: s.key)
+
+
 @pytest.mark.parametrize(
-    "analysis",
-    [
-        lambda docs, llm, size: analyze_stance(docs, llm, part_tokens=size),
-        lambda docs, llm, size: segment_personas(docs, llm, part_tokens=size),
-        lambda docs, llm, size: extract_timeline(docs, llm, part_tokens=size),
-        lambda docs, llm, size: compare_subcorpora(docs[:25], docs[25:], llm, part_tokens=size),
-    ],
-    ids=["stance", "personas", "timeline", "comparison"],
+    "step",
+    # These two count words in the program and never ask the model.
+    [step for step in ALL_STEPS if step not in (NETWORK, TOPICS)],
+    ids=lambda step: step.key,
 )
-async def test_summary_analyses_use_every_document(
-    analysis: Callable[[list[ParsedDocument], FakeLLMProvider, int], Awaitable[AnalysisResult]],
-    part_tokens: int,
+async def test_every_step_of_every_report_reads_every_document_to_its_end(
+    step: Step, tmp_path: Path
 ) -> None:
+    """A new analysis that reads only summaries, or only the start of a text, fails here."""
+    docs = _long_docs(4)
+    for doc in docs:
+        doc.holistic_summary = "ONLYASUMMARY"
     llm = _model()
-    await analysis(_summarized_docs(50), llm, part_tokens)
+    settings = Settings(
+        llm, DiskStageCache(tmp_path), "lexicon", 3 * PART, terms=("A",), groups=("x", "x", "y", "y")
+    )
+    preset = Preset("T", "D", (step,))
+    sections = await run_preset(preset, docs, settings, lambda index: None, lambda message: None)
+    assert not sections[-1].failed, sections[-1].markdown
     sent = _prompts(llm)
-    for i in range(50):
-        assert f"SUMMARY{i}." in sent
-    assert (len(llm.calls) == 1) == (part_tokens == 8000)
+    for text in ("visit 0,", "visit 60,", "visit 119,", *(f"ENDMARK{i}" for i in range(4))):
+        assert text in sent
+    assert "ONLYASUMMARY" not in sent
+
+
+async def test_the_timeline_joins_parts_in_order_of_date() -> None:
+    def event(date: str, name: str) -> TimelineEntry:
+        return TimelineEntry(timestamp_or_date=date, event=name, significance="s", source_file="a.md")
+
+    llm = FakeLLMProvider()
+    first = [event("last summer", "undated"), event("March 2020", "b"), event("2021-01-05", "e")]
+    second = [event("2020年3月9日", "c"), event("2019", "a"), event("12 May 2020", "d"), event("2019", "a")]
+    for events in (first, second):
+        llm.enqueue_structured(TimelineOutput(events=events))
+    docs = [parse_text("word " * 200, file_name=f"{x}.md", doc_id=x) for x in "ab"]
+    result = await extract_timeline(docs, llm, part_tokens=PART)
+    assert [item["event"] for item in result.data["events"]] == ["a", "b", "c", "d", "e", "undated"]
+    assert len(llm.calls) == 2
 
 
 @pytest.mark.parametrize(
@@ -160,14 +188,6 @@ async def test_notes_that_do_not_shrink_still_end() -> None:
     llm.set_text_factory(lambda prompt: "word " * 500)
     text = await fit_corpus_text([("a", "word " * 900)], llm, task_instruction="t", max_tokens=100)
     assert text
-
-
-def test_a_document_left_out_by_a_limit_is_recorded() -> None:
-    recorder = ProvenanceRecorder()
-    with recording(recorder):
-        assert len(select_document_summaries(_summarized_docs(5), top_k_docs=3)) == 3
-    left_out = [event for event in recorder.events if isinstance(event, TruncationEvent)]
-    assert [(event.doc_id, event.kept_chars) for event in left_out] == [("s3", 0), ("s4", 0)]
 
 
 async def test_a_name_found_in_two_documents_is_listed_once() -> None:

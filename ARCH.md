@@ -47,10 +47,10 @@ In `monkeyNG`, all UI and generic RAG infrastructure is offloaded to **Open WebU
 | `monkey`: `keywords.py`, `themes.py`, `diagnostics.py` | TF-IDF/YAKE keywords, co-occurrence graphs, network diagnostics | **`monkey_core/keywords_network.py` + Mermaid/Plotly Artifacts** | **Retained & Upgraded** |
 | `monkey`: `core/modes/topic.py`<br>`m4`: `plugins/{anomaly,visualize}.py` | UMAP/HDBSCAN topics, `IsolationForest` outlier detection, 2-D t-SNE PNG map | **`monkey_core/topics.py`** (Multilingual **BERTopic** + `IsolationForest` anomalies + Interactive Plotly knowledge map) | **Replaced & Unified** |
 | `m4`: `pipelines/cogarc/{stratify,structure,enrich,synthesis}.py` + `adapters/cache/disk_cache.py` | 4-stage Cognitive Architect QDA pipeline + content-hash stage cache | **`monkey_core/cogarc.py` + `monkey_core/cache.py`** (pure stages with Pydantic JSON + resumable disk cache) | **Ported & Upgraded** |
-| `m4`: `plugins/base.py` (`enforce_doc_diversity`, `prefer_synthesis`, `corpus_sweep_rag_complete`) | Whole-corpus coverage (1-chunk-per-doc diversity, holistic summary ranking, map-reduce sweep) | **`monkey_core/retrieval.py`** (operates on `__files__`, cached summaries, or Open WebUI KB collections) | **Ported & Integrated** |
+| `m4`: `plugins/base.py` (`enforce_doc_diversity`, `prefer_synthesis`, `corpus_sweep_rag_complete`) | Whole-corpus coverage (1-chunk-per-doc diversity, full text read in parts) | **`monkey_core/retrieval.py`** (operates on full documents) | **Ported & Integrated** |
 | `m4`: `plugins/{codebook,clustering,interpret,categorize}.py` | Grounded Theory QDA: codebook, hierarchical + axial coding, meta-synthesis, deductive categorization | **`monkey_core/qda.py`** (with Ollama constrained JSON schemas) | **Ported & Upgraded** |
 | `m4`: `plugins/{quote_mining,compare,segment,timeline,entity}.py` | Market/qualitative research: verbatim quotes, sub-corpus comparison, personas, timelines, entities | **`monkey_core/practitioner.py`** (with Ollama constrained JSON schemas) | **Ported & Upgraded** |
-| `monkey`: `core/modes/sentiment.py`<br>`m4`: `plugins/{sentiment,stance}.py` | DistilBERT/VADER sentiment, corpus sentiment, named-entity brand stance | **`monkey_core/sentiment.py`** (`DocumentSentiment`, `AspectSentiment`, `EntityStance` Pydantic models + `sweep` support) | **Unified & Upgraded** |
+| `monkey`: `core/modes/sentiment.py`<br>`m4`: `plugins/{sentiment,stance}.py` | DistilBERT/VADER sentiment, corpus sentiment, named-entity brand stance | **`monkey_core/sentiment.py`** (`DocumentSentiment`, `AspectSentiment`, `EntityStance` Pydantic models, full text) | **Unified & Upgraded** |
 | `m4`: `app/report_builder.py`, `engine/domain/models.py` (`Citation`, `AnalysisResult`) | Versioned Markdown/HTML reports with footnotes, `<cite>`, `<details>` sources, reproducibility provenance | **`monkey_core/report_builder.py` + `monkey_core/models.py`** (emits downloadable Artifacts) | **Ported** |
 | `monkey`: `guides.txt`<br>`m4`: `prompts.yaml`, `docs/02_methodology.md` | XML domain directives, 11 QDA prompts, Grounded Theory methodological framework | **`openwebui/skills.md` + `monkey_core/prompts.py`** | **Unified & Migrated** |
 | `m4`: `ports/`, `.importlinter`, `tests/fakes/` | Hexagonal dependency boundaries & fast fake-backed unit tests | **`monkey_core/ports.py` + `.importlinter` + `tests/fakes/`** | **Adopted** |
@@ -69,14 +69,13 @@ Ported from `m4`, `monkey_core/cogarc.py` implements four pure, composable enric
 * **Stage 0 — `stratify` (Data Unitizing):** Splits interview transcripts into structured Q&A turns (`question`, `answer`) using Pydantic-enforced JSON. Non-interview documents pass through unchanged.
 * **Stage 1 — `structure` (Open Coding):** Assigns 2–4 conceptual themes per chunk via constrained JSON.
 * **Stage 2 — `enrich` (HyDE / Memoing):** Generates a concise hypothetical question per chunk (appended to `Chunk.embed_text` alongside themes and axial themes).
-* **Stage 3 — `synthesis` (Holistic Summarization):** Produces a 3–5 sentence abstractive per-document `holistic_summary` stamped across document metadata for whole-corpus analyses.
+* **Stage 3 — `synthesis` (Holistic Summarization):** Produces a 3–5 sentence abstractive per-document `holistic_summary` shown in the report's Document summaries section. No analysis uses it in place of the text.
 * **Role-Based Model Routing:** `docker-compose.yml` sets `FAST_CHUNK_MODEL` (chunk stages `structure`/`enrich`) and `SYNTHESIS_MODEL` (everything else). Both are `gemma4:31b-it-qat` today.
 
 ### 3. Whole-Corpus Retrieval Strategies (Solving Standard RAG Blind Spots)
-Standard top-*k* chunk retrieval (including Open WebUI's default RAG) often draws all results from 2–3 dominant documents. `monkey_core/retrieval.py` preserves `m4`'s three corpus-spanning strategies across uploaded `__files__` and Open WebUI Knowledge Base collections:
+Standard top-*k* chunk retrieval (including Open WebUI's default RAG) often draws all results from 2–3 dominant documents. `monkey_core/retrieval.py` offers two ways to cover every document:
 1. **Document-Diversity Enforcement (`enforce_doc_diversity=True`):** Over-fetches 3× candidates and collapses to the single highest-scoring chunk per document (used by `entity` and `categorize`).
-2. **Selective Synthesis (`prefer_synthesis=True`):** Ranks *documents* by best-chunk similarity and feeds per-document `holistic_summary` instead of raw fragments (default for `summarize`, `sentiment`, `interpret`).
-3. **Map-Reduce Corpus Sweep (`sweep=True`, `batch_size=15`):** Batches every document's summary through a MAP prompt and synthesizes intermediate outputs in a REDUCE pass—guaranteeing **100% corpus coverage** across 50–500+ documents.
+2. **Full Text in Parts (`analyze_full_text`, `read_in_parts`):** Splits the full text of every document into parts of a third of the context window, asks the same structured question of each part, and merges the answers (with the model, or in the program for quotes, timelines, entities and categories). `fit_corpus_text` does the same with free-text notes for comparisons. `tests/test_whole_documents.py` runs every report step and fails if any text is not read.
 
 ### 4. Chat, Jobs and Reports
 Chat goes first on the one GPU, and analyses run as background jobs when it is quiet:
@@ -117,7 +116,7 @@ monkeyNG/
 │   ├── cache.py                    # Content-hash + stage + model_id resumable disk cache
 │   ├── parser.py                   # Docling Markdown conversion + EN/ZH ratio detector
 │   ├── language.py                 # BilingualTokenizer (jieba + EN/ZH stopwords)
-│   ├── retrieval.py                # Doc-diversity, selective synthesis, map-reduce corpus sweep
+│   ├── retrieval.py                # Reads the full text of every document in parts
 │   ├── cogarc.py                   # 4-stage Cognitive Architect (stratify/structure/enrich/synthesis)
 │   ├── keywords_network.py         # TF-IDF/YAKE + NetworkX diagnostics + Mermaid/Plotly graphs
 │   ├── topics.py                   # Multilingual BERTopic + IsolationForest anomaly + Plotly map

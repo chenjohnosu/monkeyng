@@ -77,16 +77,18 @@ SENTIMENT_DOCUMENT_PROMPT: str = (
 STANCE_ENTITY_PROMPT: str = (
     "Analyze the stance of the corpus below with respect to the entities of interest. "
     "{entities_clause} Return entities, a list where each entry has entity, stance, intensity "
-    "(a number from 0 to 1), key_drivers, verbatim_quote, and source_file. Also return "
-    "synthesis, a short narrative tying the stances together.\n\n"
+    "(a number from 0 to 1), key_drivers, verbatim_quote (copied word for word from the corpus), "
+    "and source_file. Also return synthesis, a short narrative tying the stances together.\n\n"
     "Corpus:\n{corpus_text}"
 )
 
 QDA_CODEBOOK_PROMPT: str = (
     "Build a qualitative codebook. Research question: {research_question}. Start from these seed "
     "codes: {seed_codes}. Read the corpus and return entries, a list where each entry has code, "
-    "definition, inclusion_criteria, exclusion_criteria, example_quote, and source_file. Also "
-    "return methodology_note, a brief note on the coding approach.\n\n"
+    "definition, inclusion_criteria, exclusion_criteria, example_quote, and source_file. "
+    "example_quote is one telling passage copied word for word from the corpus, and source_file "
+    "names every document in which the code appears, separated by commas. Also return "
+    "methodology_note, a brief note on the coding approach.\n\n"
     "Corpus:\n{corpus_text}"
 )
 
@@ -107,8 +109,9 @@ QDA_CATEGORIZE_PROMPT: str = (
 
 QDA_INTERPRET_PROMPT: str = (
     "Produce a higher-order interpretation of the study. Research question: {research_question}. "
-    "Using the corpus summaries below: {corpus_summaries}, return core_phenomenon, "
-    "cross_cutting_themes, synthesis_narrative, and theoretical_propositions."
+    "From the corpus below, return core_phenomenon, cross_cutting_themes, synthesis_narrative, "
+    "and theoretical_propositions. Name the documents that support or contradict each theme.\n\n"
+    "Corpus:\n{corpus_text}"
 )
 
 PRACTITIONER_QUOTES_PROMPT: str = (
@@ -129,7 +132,8 @@ PRACTITIONER_COMPARE_PROMPT: str = (
 PRACTITIONER_SEGMENT_PROMPT: str = (
     "Segment the audience into at most {max_personas} personas from the corpus below. Return "
     "personas, a list where each entry has persona_name, characteristics, core_needs, "
-    "pain_points, representative_quote, and estimated_proportion (a number from 0 to 1).\n\n"
+    "pain_points, representative_quote (copied word for word from the corpus), and "
+    "estimated_proportion (a number from 0 to 1).\n\n"
     "Corpus:\n{corpus_text}"
 )
 

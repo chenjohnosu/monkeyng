@@ -15,7 +15,7 @@ before drawing conclusions. To answer a direct question about the documents, sea
 **Skill ID:** `chinese_policy`
 
 **Recommended Tool Workflow:**
-1. `start_analysis(analysis="summaries", knowledge_base=<KB>)` — stratify/structure/enrich policy documents; `holistic_summary` per document anchors every later claim.
+1. `start_analysis(analysis="summaries", knowledge_base=<KB>)` — stratify/structure/enrich policy documents; a short summary per document for orientation.
 2. `start_analysis(analysis="themes", knowledge_base=<KB>)` — bilingual TF-IDF/YAKE keyword network to map policy domains and co-occurring regulatory terms.
 3. `start_analysis(analysis="topics", knowledge_base=<KB>)` — clusters regulations into semantic topics; anomalies flag outliers (e.g., a pilot program inside a sector-wide directive).
 4. `start_analysis(analysis="categories", terms=["政策目标", "实施主体", "合规要求", "时间表"], knowledge_base=<KB>)` — deductively classify each policy clause.
@@ -94,9 +94,9 @@ architecture decision records, incident post-mortems, and runbooks.
 **Skill ID:** `academic_research`
 
 **Recommended Tool Workflow:**
-1. `start_analysis(analysis="summaries", knowledge_base=<KB>)` — per-document `holistic_summary` drives whole-corpus synthesis.
+1. `start_analysis(analysis="summaries", knowledge_base=<KB>)` — a short summary per paper for orientation.
 2. `start_analysis(analysis="codebook", research_question=<question>, knowledge_base=<KB>)` — inductive codebook of methods, findings, and gaps across papers.
-3. `start_analysis(analysis="interpretation", research_question=<question>, knowledge_base=<KB>)` — meta-synthesis of `holistic_summary` records into a grounded state of the literature.
+3. `start_analysis(analysis="interpretation", research_question=<question>, knowledge_base=<KB>)` — meta-synthesis of the full texts into a grounded state of the literature.
 4. `start_analysis(analysis="topics", knowledge_base=<KB>)` — cluster papers by research thread; anomalies flag methodological outliers.
 5. Write the final text from the finished reports in Notes.
 
@@ -170,10 +170,10 @@ taxonomy and into research questions the corpus can actually answer.
 
 **Recommended Tool Workflow:**
 1. `start_analysis(analysis="summaries", knowledge_base=<KB>)` — stratify interviews into Q&A turns and produce chunk themes; the raw material for open coding.
-2. `start_analysis(analysis="codebook", research_question=<question>, knowledge_base=<KB>)` — inductive, whole-corpus open coding (100% coverage via map-reduce sweep).
+2. `start_analysis(analysis="codebook", research_question=<question>, knowledge_base=<KB>)` — inductive, whole-corpus open coding from the full text, with checked example quotes.
 3. `start_analysis(analysis="axial", knowledge_base=<KB>)` — cluster codes and build the axial (hierarchical) structure linking codes to categories.
 4. `start_analysis(analysis="categories", terms=<approved category list>, knowledge_base=<KB>)` — deductive pass of the final codebook over all chunks.
-5. `start_analysis(analysis="interpretation", research_question=<question>, knowledge_base=<KB>)` — selective-code meta-synthesis grounded in `holistic_summary` records.
+5. `start_analysis(analysis="interpretation", research_question=<question>, knowledge_base=<KB>)` — selective-code meta-synthesis grounded in the full text.
 6. Write the final text from the finished reports in Notes.
 
 **System Directive:**
@@ -213,7 +213,7 @@ STRICTLY: open coding → axial coding → selective coding.
 **Skill ID:** `market_research_practitioner`
 
 **Recommended Tool Workflow:**
-1. `start_analysis(analysis="summaries", knowledge_base=<KB>)` — enrich review/interview corpora; `holistic_summary` supports persona and comparison work.
+1. `start_analysis(analysis="summaries", knowledge_base=<KB>)` — enrich review/interview corpora; a short summary per document for orientation.
 2. `start_analysis(analysis="quotes", topic=<focus>, knowledge_base=<KB>)` — surface vivid, report-ready verbatim quotes (<60 words each).
 3. `start_analysis(analysis="personas", knowledge_base=<KB>)` — derive persona cards with estimated proportions.
 4. `start_analysis(analysis="comparison", knowledge_base=<KB A>, compare_with=<KB B>)` — differential theme analysis across two sub-corpora (e.g., adopters vs. churners).
@@ -255,5 +255,5 @@ decision-ready: short, quoted, and honest about sample coverage.
 
 ### Cross-Skill Rules (all six skills)
 - Every job covers the whole knowledge base; attach it to the chat or pass its name as `knowledge_base`.
-- Run `start_analysis(analysis="summaries", knowledge_base=<KB>)` first: later jobs on the same documents reuse it.
+- Run `start_analysis(analysis="summaries", knowledge_base=<KB>)` when the user wants summaries or groups of codes (`axial`); the other analyses read the full text themselves.
 - Every analytical claim traces to a citation in the reports; anything beyond the corpus is labeled as model background knowledge.

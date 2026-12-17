@@ -1,10 +1,8 @@
-"""Whole-corpus retrieval modes: doc-diversity, selective synthesis, and map-reduce sweep."""
+"""Ways to read a whole corpus: every document in full, in parts that fit the model."""
 
 from __future__ import annotations
 
-import inspect
-import math
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Callable, Sequence
 
 from monkey_core.models import Chunk, Citation, ParsedDocument
 from monkey_core.ports import LLMProvider, SchemaT
@@ -14,14 +12,12 @@ from monkey_core.prompts import (
     SYSTEM_ANALYST,
     render_prompt,
 )
-from monkey_core.provenance import current_recorder, estimate_tokens
+from monkey_core.provenance import estimate_tokens
 
 # About a third of the model's context window: leaves room for the instructions and the answer.
 PART_TOKENS = 8000
 
 _CUT_MARKS = ("\n\n", "\n", "。", ". ", " ")
-
-SweepProgressCallback = Callable[[int, int], Awaitable[None] | None]
 
 
 def chunks_to_citations(chunks: Sequence[Chunk], max_excerpt_chars: int = 240) -> list[Citation]:
@@ -53,58 +49,14 @@ def dedupe_to_best_per_doc(chunks: Sequence[Chunk], top_k: int | None = None) ->
     return winners
 
 
-def select_document_summaries(
-    docs: Sequence[ParsedDocument],
-    ranked_chunks: Sequence[Chunk] | None = None,
-    *,
-    top_k_docs: int | None = None,
-    fallback_max_chars: int = 2000,
-) -> list[tuple[ParsedDocument, str, Citation]]:
-    """Rank documents by relevance and return (doc, holistic_summary_or_raw_fallback, citation) tuples."""
-    ordered: list[ParsedDocument] = list(docs)
-    if ranked_chunks:
-        winners = dedupe_to_best_per_doc(ranked_chunks)
-        doc_ids = {d.doc_id for d in ordered}
-        best_by_doc: dict[str, float] = {}
-        for c in winners:
-            key = c.doc_id or c.file_name
-            if key in doc_ids:
-                best_by_doc[key] = c.score
-        if best_by_doc:
-            ranked = [d for d in ordered if d.doc_id in best_by_doc]
-            ranked.sort(key=lambda d: (-best_by_doc[d.doc_id], d.doc_id))
-            ordered = ranked
-    selected = ordered if top_k_docs is None else ordered[:top_k_docs]
-    recorder = current_recorder()
-    if recorder is not None:
-        for doc in ordered[len(selected) :]:
-            recorder.record_truncation(
-                doc_id=doc.doc_id,
-                reason="more documents than this step uses; this one was left out",
-                kept_chars=0,
-                total_chars=len(doc.markdown),
-            )
-    results: list[tuple[ParsedDocument, str, Citation]] = []
-    for doc in selected:
-        summary = doc.holistic_summary or next(
-            (c.holistic_summary for c in doc.chunks if c.holistic_summary), None
-        )
-        if not summary:
-            summary = doc.markdown[:fallback_max_chars].strip()
-            if recorder is not None and len(doc.markdown) > fallback_max_chars:
-                recorder.record_truncation(
-                    doc_id=doc.doc_id,
-                    reason="no summary; the start of the text was used instead",
-                    kept_chars=fallback_max_chars,
-                    total_chars=len(doc.markdown),
-                )
-        citation = Citation(
-            file_name=doc.file_name,
-            doc_id=doc.doc_id,
-            excerpt=summary[:240],
-        )
-        results.append((doc, summary, citation))
-    return results
+def documents_to_citations(
+    docs: Sequence[ParsedDocument], max_excerpt_chars: int = 240
+) -> list[Citation]:
+    """Cite every document an analysis read in full, with the start of its text as the excerpt."""
+    return [
+        Citation(file_name=d.file_name, doc_id=d.doc_id, excerpt=d.markdown[:max_excerpt_chars])
+        for d in docs
+    ]
 
 
 def _split_text(text: str, max_tokens: int) -> list[str]:
@@ -198,10 +150,12 @@ async def fit_corpus_text(
         notes: list[tuple[str, str]] = []
         for number, part in enumerate(parts, start=1):
             prompt = render_prompt(
-                MAP_REDUCE_DOCUMENT_PROMPT, task_instruction=task_instruction, batch_documents=part
+                MAP_REDUCE_DOCUMENT_PROMPT,
+                task_instruction=f"{task_instruction} Give the file name with every point.",
+                batch_documents=part,
             )
             note = await llm.generate_text(prompt, system_prompt=SYSTEM_ANALYST, role="synthesis")
-            notes.append((f"Notes {number}", note))
+            notes.append((f"Notes {number} (cite the documents named in them, never these notes)", note))
         shorter = split_into_parts(notes, max_tokens)
         if len(shorter) >= len(parts):  # not shrinking: the model call records what does not fit
             return "\n\n".join(shorter)
@@ -209,68 +163,46 @@ async def fit_corpus_text(
     return "\n\n".join(parts)
 
 
-async def corpus_sweep_map_reduce(
+async def read_in_parts(
     docs: Sequence[ParsedDocument],
     llm: LLMProvider,
+    schema: type[SchemaT],
     *,
-    task_instruction: str,
-    reduce_schema: type[SchemaT],
-    batch_size: int = 15,
-    system_prompt: str = SYSTEM_ANALYST,
-    on_progress: SweepProgressCallback | None = None,
-) -> tuple[SchemaT, list[Citation]]:
-    """Guarantee 100% corpus coverage via single-pass (<=batch_size) or batched MAP + structured REDUCE (>batch_size)."""
-    if not docs:
-        raise ValueError("Cannot run corpus sweep on an empty document list.")
-    if batch_size < 1:
-        raise ValueError("batch_size must be >= 1")
-
-    doc_entries = select_document_summaries(docs, top_k_docs=len(docs))
-    citations = [cit for _, _, cit in doc_entries]
-    formatted_entries = [
-        f"### Document: {doc.file_name} (doc_id={doc.doc_id})\n{summary}"
-        for doc, summary, _ in doc_entries
+    make_prompt: Callable[[str], str],
+    part_tokens: int = PART_TOKENS,
+) -> list[SchemaT]:
+    """Ask the same question of the full text of every document, and return one answer per part."""
+    parts = split_into_parts([(f"Document: {d.file_name}", d.markdown) for d in docs], part_tokens)
+    return [
+        await llm.generate_structured(
+            make_prompt(part), schema, system_prompt=SYSTEM_ANALYST, role="synthesis"
+        )
+        for part in parts
     ]
 
-    async def _progress(done: int, total: int) -> None:
-        if on_progress is None:
-            return
-        outcome = on_progress(done, total)
-        if inspect.isawaitable(outcome):
-            await outcome
 
-    if len(doc_entries) <= batch_size:
-        prompt = render_prompt(
-            MAP_REDUCE_SYNTHESIS_PROMPT,
-            task_instruction=task_instruction,
-            batch_summaries="\n\n".join(formatted_entries),
-        )
-        await _progress(1, 1)
-        result = await llm.generate_structured(
-            prompt, reduce_schema, system_prompt=system_prompt, role="synthesis"
-        )
-        return (result, citations)
-
-    total_batches = math.ceil(len(doc_entries) / batch_size)
-    batch_notes: list[str] = []
-    for start in range(0, len(formatted_entries), batch_size):
-        batch_no = start // batch_size + 1
-        prompt = render_prompt(
-            MAP_REDUCE_DOCUMENT_PROMPT,
-            task_instruction=task_instruction,
-            batch_documents="\n\n".join(formatted_entries[start : start + batch_size]),
-        )
-        batch_notes.append(
-            await llm.generate_text(prompt, system_prompt=system_prompt, role="synthesis")
-        )
-        await _progress(batch_no, total_batches)
-
-    reduce_prompt = render_prompt(
-        MAP_REDUCE_SYNTHESIS_PROMPT,
-        task_instruction=task_instruction,
-        batch_summaries="\n\n---\n\n".join(batch_notes),
+async def analyze_full_text(
+    docs: Sequence[ParsedDocument],
+    llm: LLMProvider,
+    schema: type[SchemaT],
+    *,
+    make_prompt: Callable[[str], str],
+    merge_instruction: str,
+    part_tokens: int = PART_TOKENS,
+) -> tuple[SchemaT, int]:
+    """Read every document to its end in parts; return the merged answer and the number of parts."""
+    answers = await read_in_parts(
+        docs, llm, schema, make_prompt=make_prompt, part_tokens=part_tokens
     )
-    result = await llm.generate_structured(
-        reduce_prompt, reduce_schema, system_prompt=system_prompt, role="synthesis"
+    merged = await combine_results(
+        answers,
+        llm,
+        schema,
+        task_instruction=(
+            "Each result below comes from one part of the same set of documents. Return one result "
+            f"for the whole set. {merge_instruction}"
+        ),
+        max_tokens=part_tokens,
     )
-    return (result, citations)
+    return merged, len(answers)
+

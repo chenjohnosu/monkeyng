@@ -94,6 +94,14 @@ All traffic to both pages is encrypted. An old `http://` link to the same port i
 `sudo scripts/admin.py https` shows how long the certificate is valid, and `setup --check` warns 30 days before it ends. To renew it, send the same
 request again. `certs/` is not in the backups: on a new PC, make a new request.
 
+**Plain HTTP instead.** On a trusted internal network you can turn encryption off. Logins and documents then cross the network readable to
+anyone who can listen in. Add this line to `.env` (remove it to go back to HTTPS), then run `docker compose up -d --no-build`:
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.http.yml
+```
+Pages then open at `http://<pc-name>:3000` and `:3100`. Anyone who used the HTTPS address must first clear the browser's cookies and cached files
+for that address, or the browser keeps going back to HTTPS or refuses the login.
+
 The browser's own copy of a page, the documents on disk and the backups are not encrypted by this; use BitLocker for the disk.
 
 ## Update

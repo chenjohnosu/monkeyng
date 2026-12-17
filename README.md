@@ -15,7 +15,7 @@ It is the next generation of [Monkey](https://github.com/chenjohnosu/monkey) and
 person. **Monkey NG is a web application for a small research team**, built on [Open WebUI](https://github.com/open-webui/open-webui) and
 [Ollama](https://ollama.com), and it keeps a record of how every report was made.
 
-**Version 1.00.** See the [roadmap](docs/roadmap.md) for what comes next.
+**Version 1.01.** See the [changes](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
 
 ## What is different from Monkey
 
@@ -90,7 +90,7 @@ cd monkeyng
 
 Then follow [INSTALL.md](INSTALL.md). It covers the model, accounts, network, daily backups and updates.
 
-> Traffic to the pages is encrypted (HTTPS), but the system is meant for an organization's own network, not for the open internet.
+> Traffic to the pages is encrypted (HTTPS) unless you turn that off, but the system is meant for an organization's own network, not for the open internet.
 
 ## Getting Started
 
@@ -106,7 +106,8 @@ The [illustrated guide](docs/user_guide/Monkey_Analyst_Getting_Started.pdf) show
 
 Language models make mistakes. Monkey NG helps you check them, but it does not replace reading your material:
 
-- The quote check covers the sentiment, stance, quotes and personas sections, not quotes inside summaries or interpretations.
+- The quote check covers the codebook, sentiment, stance, quotes and personas sections, not quotes inside summaries or interpretations.
+- Analyses read every document in full, in parts. Joining the parts still condenses, so a minor point can drop out.
 - The same analysis can give slightly different results when it is run again.
 - Administrators can see every report and the documents it used. Tell participants and reviewers what they need to know.
 - Deleting a report also deletes its provenance. Keep the zip file for anything you publish.

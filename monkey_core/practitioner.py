@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, Field
 
-from monkey_core.models import AnalysisResult, Chunk, Citation, ParsedDocument
+from monkey_core.models import AnalysisResult, Chunk, ParsedDocument
 from monkey_core.ports import LLMProvider
 from monkey_core.prompts import (
     PRACTITIONER_COMPARE_PROMPT,
@@ -22,10 +22,12 @@ from monkey_core.prompts import (
 from monkey_core.quote_check import QuoteChecker
 from monkey_core.retrieval import (
     PART_TOKENS,
+    analyze_full_text,
     chunks_to_citations,
     dedupe_to_best_per_doc,
+    documents_to_citations,
     fit_corpus_text,
-    select_document_summaries,
+    read_in_parts,
     split_into_parts,
 )
 
@@ -128,19 +130,47 @@ def _empty_result(plugin: str, template: str, llm: LLMProvider) -> AnalysisResul
     )
 
 
-async def _summary_text(
-    entries: Sequence[tuple[ParsedDocument, str, Citation]],
-    llm: LLMProvider,
-    task_instruction: str,
-    max_tokens: int,
-) -> str:
-    """Render every document summary as one labeled text, or as notes when they do not fit."""
+async def _group_text(docs: Sequence[ParsedDocument], llm: LLMProvider, max_tokens: int) -> str:
+    """Return the full text of a group, or notes on every part of it when it does not fit."""
     return await fit_corpus_text(
-        [(f"Document: {doc.file_name}", summary) for doc, summary, _ in entries],
+        [(f"Document: {doc.file_name}", doc.markdown) for doc in docs],
         llm,
-        task_instruction=task_instruction,
+        task_instruction="Note the themes, positions and contrasts in these documents.",
         max_tokens=max_tokens,
     )
+
+
+_YEAR = re.compile(r"(?<!\d)(1[5-9]\d\d|20\d\d)(?!\d)")
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_MONTH_NAME = re.compile(rf"\b({'|'.join(_MONTHS)})[a-z]*\b", re.IGNORECASE)
+_ISO_REST = re.compile(r"^\s*[-/.年]\s*(\d{1,2})(?!\d)(?:\s*[-/.月]\s*(\d{1,2})(?!\d))?")
+_DAY = re.compile(r"(?<!\d)(\d{1,2})(?:st|nd|rd|th)?(?!\d)")
+
+
+def _date_key(text: str) -> tuple[int, int, int]:
+    """Return (year, month, day) for sorting, 0 where unknown; a text without a year sorts last."""
+    year = _YEAR.search(text)
+    if year is None:
+        return (9999, 0, 0)
+    month = day = 0
+    iso = _ISO_REST.match(text[year.end() :])
+    name = _MONTH_NAME.search(text)
+    if iso and 1 <= int(iso[1]) <= 12:
+        month, day = int(iso[1]), int(iso[2] or 0)
+    elif name:
+        month = _MONTHS.index(name[1].casefold()) + 1
+        found = _DAY.search(text.replace(year[0], " ", 1))
+        day = int(found[1]) if found else 0
+    return (int(year[0]), month, day)
+
+
+def _merge_events(events: Sequence[TimelineEntry]) -> list[TimelineEntry]:
+    """Put the events of all parts in order of date, each once; undated ones keep their order at the end."""
+    unique: dict[tuple[str, str, str], TimelineEntry] = {}
+    for event in events:
+        key = (event.timestamp_or_date.casefold(), event.event.casefold(), event.source_file)
+        unique.setdefault(key, event)
+    return sorted(unique.values(), key=lambda event: _date_key(event.timestamp_or_date))
 
 
 def _merge_entities(entities: Sequence[ExtractedEntity]) -> list[ExtractedEntity]:
@@ -173,19 +203,18 @@ async def mine_quotes(
     if not docs:
         return _empty_result("quote_mining", PRACTITIONER_QUOTES_PROMPT, llm)
 
-    parts = split_into_parts([(f"Passage from {d.file_name}", d.markdown) for d in docs], part_tokens)
+    answers = await read_in_parts(
+        docs,
+        llm,
+        QuoteMiningOutput,
+        make_prompt=lambda part: render_prompt(
+            PRACTITIONER_QUOTES_PROMPT, topic_focus=topic_focus, max_words=max_words, corpus_text=part
+        ),
+        part_tokens=part_tokens,
+    )
     kept: list[VerbatimQuote] = []
     seen: set[str] = set()
-    for part in parts:
-        prompt = render_prompt(
-            PRACTITIONER_QUOTES_PROMPT,
-            topic_focus=topic_focus,
-            max_words=max_words,
-            corpus_text=part,
-        )
-        answer = await llm.generate_structured(
-            prompt, QuoteMiningOutput, system_prompt=SYSTEM_ANALYST, role="synthesis"
-        )
+    for answer in answers:
         for quote in answer.quotes:
             quote.word_count = _quote_length(quote.quote)
             key = " ".join(quote.quote.split()).casefold()
@@ -215,7 +244,7 @@ async def mine_quotes(
         retrieval_config={
             "topic_focus": topic_focus,
             "max_words": max_words,
-            "parts": len(parts),
+            "parts": len(answers),
         },
         citations=chunks_to_citations([c for d in docs for c in d.chunks]),
     )
@@ -230,24 +259,20 @@ async def compare_subcorpora(
     group_b_label: str = "Group B",
     part_tokens: int = PART_TOKENS,
 ) -> AnalysisResult:
-    """Differential thematic analysis of two sub-corpora built from document summaries."""
+    """Differential thematic analysis of two sub-corpora, from their full text."""
     if not group_a_docs or not group_b_docs:
         return _empty_result("compare", PRACTITIONER_COMPARE_PROMPT, llm)
 
-    group_a_entries = select_document_summaries(group_a_docs)
-    group_b_entries = select_document_summaries(group_b_docs)
-    task = "Note the themes, positions and contrasts in these documents."
     prompt = render_prompt(
         PRACTITIONER_COMPARE_PROMPT,
         group_a_label=group_a_label,
-        group_a_text=await _summary_text(group_a_entries, llm, task, part_tokens),
+        group_a_text=await _group_text(group_a_docs, llm, part_tokens),
         group_b_label=group_b_label,
-        group_b_text=await _summary_text(group_b_entries, llm, task, part_tokens),
+        group_b_text=await _group_text(group_b_docs, llm, part_tokens),
     )
     output = await llm.generate_structured(
         prompt, SubcorpusComparisonOutput, system_prompt=SYSTEM_ANALYST, role="synthesis"
     )
-    citations = [cit for _, _, cit in group_a_entries] + [cit for _, _, cit in group_b_entries]
     lines = ["## Subcorpus Comparison", "", output.executive_summary]
     if output.shared_themes:
         lines += ["", f"**Shared themes ({group_a_label} / {group_b_label}):**"]
@@ -265,7 +290,8 @@ async def compare_subcorpora(
         summary_markdown="\n".join(lines),
         model_id=llm.model_for_role("synthesis"),
         prompt_hash=prompt_hash(PRACTITIONER_COMPARE_PROMPT, SYSTEM_ANALYST),
-        citations=citations,
+        retrieval_config={"full_text": True},
+        citations=documents_to_citations([*group_a_docs, *group_b_docs]),
     )
 
 
@@ -276,25 +302,23 @@ async def segment_personas(
     max_personas: int = 4,
     part_tokens: int = PART_TOKENS,
 ) -> AnalysisResult:
-    """Segment the corpus audience into persona cards with estimated shares."""
+    """Group the people in the full text into persona cards with estimated shares."""
     if not docs:
         return _empty_result("segment", PRACTITIONER_SEGMENT_PROMPT, llm)
 
-    entries = select_document_summaries(docs)
-    prompt = render_prompt(
-        PRACTITIONER_SEGMENT_PROMPT,
-        max_personas=max_personas,
-        corpus_text=await _summary_text(
-            entries,
-            llm,
-            "Note who speaks in each document, with their needs, pain points and telling quotes.",
-            2 * part_tokens,
+    output, parts = await analyze_full_text(
+        docs,
+        llm,
+        PersonaSegmentOutput,
+        make_prompt=lambda part: render_prompt(
+            PRACTITIONER_SEGMENT_PROMPT, max_personas=max_personas, corpus_text=part
         ),
+        merge_instruction=(
+            f"Merge similar personas into at most {max_personas} for the whole set. Estimate each "
+            "proportion over the whole set, and copy one representative_quote per persona exactly."
+        ),
+        part_tokens=part_tokens,
     )
-    output = await llm.generate_structured(
-        prompt, PersonaSegmentOutput, system_prompt=SYSTEM_ANALYST, role="synthesis"
-    )
-    citations = [cit for _, _, cit in entries]
     lines = ["## Persona Segmentation"]
     checker = QuoteChecker(docs)
     for persona in output.personas:
@@ -316,29 +340,26 @@ async def segment_personas(
         summary_markdown="\n".join(lines),
         model_id=llm.model_for_role("synthesis"),
         prompt_hash=prompt_hash(PRACTITIONER_SEGMENT_PROMPT, SYSTEM_ANALYST),
-        retrieval_config={"max_personas": max_personas},
-        citations=citations,
+        retrieval_config={"max_personas": max_personas, "full_text": True, "parts": parts},
+        citations=documents_to_citations(docs),
     )
 
 
 async def extract_timeline(
     docs: Sequence[ParsedDocument], llm: LLMProvider, *, part_tokens: int = PART_TOKENS
 ) -> AnalysisResult:
-    """Build a chronological event timeline from the corpus documents."""
+    """List the events in the full text of every document, in order of date."""
     if not docs:
         return _empty_result("timeline", PRACTITIONER_TIMELINE_PROMPT, llm)
 
-    entries = select_document_summaries(docs)
-    prompt = render_prompt(
-        PRACTITIONER_TIMELINE_PROMPT,
-        corpus_text=await _summary_text(
-            entries, llm, "List every dated event with its date and file name.", 2 * part_tokens
-        ),
+    answers = await read_in_parts(
+        docs,
+        llm,
+        TimelineOutput,
+        make_prompt=lambda part: render_prompt(PRACTITIONER_TIMELINE_PROMPT, corpus_text=part),
+        part_tokens=part_tokens,
     )
-    output = await llm.generate_structured(
-        prompt, TimelineOutput, system_prompt=SYSTEM_ANALYST, role="synthesis"
-    )
-    citations = [cit for _, _, cit in entries]
+    output = TimelineOutput(events=_merge_events([e for answer in answers for e in answer.events]))
     lines = ["## Timeline"]
     lines += [
         f"- **{e.timestamp_or_date}** — {e.event}: {e.significance} ({e.source_file})"
@@ -352,7 +373,8 @@ async def extract_timeline(
         summary_markdown="\n".join(lines),
         model_id=llm.model_for_role("synthesis"),
         prompt_hash=prompt_hash(PRACTITIONER_TIMELINE_PROMPT, SYSTEM_ANALYST),
-        citations=citations,
+        retrieval_config={"full_text": True, "parts": len(answers)},
+        citations=documents_to_citations(docs),
     )
 
 

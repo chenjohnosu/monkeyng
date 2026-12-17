@@ -94,6 +94,12 @@ class QuoteChecker:
             return " **[Check: not found in the documents]**"
         return f" **[Check: not word for word. {best[2]} says: “{best[1]}”]**"
 
+    def file_of(self, quote: str) -> str:
+        """Return the name of the first document with these words, or "" if there is none."""
+        pieces = [[word for word, _, _ in _words(piece)] for piece in _LEFT_OUT.split(quote)]
+        pieces = [piece for piece in pieces if piece]
+        return next((t.file_name for t in self._texts if pieces and t.has(pieces)), "")
+
     def summary(self) -> str:
         """Return one line on the result of the check, or "" when there were no quotes."""
         if not self.checked:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from monkey_core.models import Chunk, ParsedDocument
+from monkey_core.parser import parse_text
 from monkey_core.qda import (
     AxialClusterOutput,
     CategorizeOutput,
@@ -106,32 +107,46 @@ async def test_categorize_deductive_enforces_doc_diversity(
         await categorize_deductive([], six_chunks, fake_llm, categories=[])
 
 
-async def test_interpret_meta_synthesis_sweep_and_provenance(
-    sample_en_doc: ParsedDocument,
-    sample_zh_doc: ParsedDocument,
-    fake_llm: FakeLLMProvider,
+async def test_interpretation_reads_the_text_and_not_the_summaries(
+    sample_en_doc: ParsedDocument, fake_llm: FakeLLMProvider
 ) -> None:
-    """Sweep mode with batch_size=1 makes two MAP calls plus one REDUCE call."""
-    fake_llm.set_text_factory(lambda _: "MAP batch summary")
+    sample_en_doc.holistic_summary = "ONLY A SUMMARY"
     fake_llm.enqueue_structured(
-        InterpretOutput(
-            core_phenomenon="Subsidy-driven storage adoption",
-            cross_cutting_themes=["reliability"],
-            synthesis_narrative="Narrative across the corpus.",
-            theoretical_propositions=["Subsidies accelerate deployment"],
+        InterpretOutput(core_phenomenon="Storage adoption", synthesis_narrative="Narrative.")
+    )
+    res = await interpret_meta_synthesis([sample_en_doc], fake_llm)
+    assert len(fake_llm.calls) == 1
+    assert sample_en_doc.markdown[-80:] in fake_llm.calls[0]["prompt"]
+    assert "ONLY A SUMMARY" not in fake_llm.calls[0]["prompt"]
+    assert res.data["core_phenomenon"] == "Storage adoption"
+
+
+async def test_codebook_prints_and_checks_its_quotes(fake_llm: FakeLLMProvider) -> None:
+    """Real quotes name their file, others are marked, and the table survives odd characters."""
+
+    def entry(code: str, quote: str) -> CodebookEntry:
+        return CodebookEntry(
+            code=code,
+            definition="One | two\nlines",
+            inclusion_criteria="i",
+            exclusion_criteria="e",
+            example_quote=quote,
+            source_file="a.md, b.md",
         )
-    )
 
-    res = await interpret_meta_synthesis(
-        [sample_en_doc, sample_zh_doc], fake_llm, sweep=True, batch_size=1
-    )
-
-    map_calls = [call for call in fake_llm.calls if call["method"] == "text"]
-    reduce_calls = [
-        call
-        for call in fake_llm.calls
-        if call["method"] == "structured" and call["schema"] == "InterpretOutput"
+    docs = [
+        parse_text("The bus was late again.", file_name="a.md"),
+        parse_text("We shared the garden tools.", file_name="b.md"),
     ]
-    assert len(map_calls) == 2
-    assert len(reduce_calls) == 1
-    assert res.data["core_phenomenon"] == "Subsidy-driven storage adoption"
+    entries = [
+        entry("Sharing", "We shared the garden tools."),
+        entry("Waiting", "Nobody ever repaired that broken window"),
+        entry("Silence", ""),
+    ]
+    fake_llm.enqueue_structured(CodebookOutput(entries=entries, methodology_note="m"))
+    text = (await generate_codebook(docs, fake_llm)).summary_markdown
+    assert "| Sharing | One \\| two lines | a.md, b.md |" in text
+    assert "- **Sharing**: “We shared the garden tools.” (b.md)\n" in text
+    assert "window” (a.md, b.md) **[Check: not found in the documents]**" in text
+    assert "**Silence**" not in text
+    assert "1 of 2 quotes are word for word" in text

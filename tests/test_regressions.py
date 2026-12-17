@@ -116,11 +116,12 @@ def test_topic_summary_reports_topics_and_guardrail_error() -> None:
     assert "Insufficient passages" in run_topic_modeling(docs[:2]).summary_markdown
 
 
-async def test_codebook_without_sweep_covers_every_document(fake_llm: FakeLLMProvider) -> None:
-    """A corpus larger than the default summary limit is still fully sent to the model."""
+async def test_codebook_covers_every_document(fake_llm: FakeLLMProvider) -> None:
+    """Many documents are all sent to the model."""
     docs = [parse_text(f"Marker DOCMARK{i:02d} text.", file_name=f"{i}.md") for i in range(25)]
     fake_llm.enqueue_structured(CodebookOutput(entries=[], methodology_note="n"))
-    result = await generate_codebook(docs, fake_llm, research_question="q", sweep=False)
+    result = await generate_codebook(docs, fake_llm, research_question="q")
+    assert all(f"DOCMARK{i:02d}" in fake_llm.calls[0]["prompt"] for i in range(25))
     assert len(result.citations) == 25
 
 

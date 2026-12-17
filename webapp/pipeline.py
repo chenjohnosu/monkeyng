@@ -138,7 +138,7 @@ PRESETS: dict[str, Preset] = {
     "codebook": Preset(
         "Codebook",
         "Codes with definitions and example quotes.",
-        (ENRICH, CODEBOOK),
+        (CODEBOOK,),
         needs_question=True,
         single=True,
     ),
@@ -159,7 +159,7 @@ PRESETS: dict[str, Preset] = {
     "interpretation": Preset(
         "Interpretation",
         "One overall interpretation of all documents.",
-        (ENRICH, INTERPRET),
+        (INTERPRET,),
         needs_question=True,
         single=True,
     ),
@@ -173,7 +173,7 @@ PRESETS: dict[str, Preset] = {
     "stance": Preset(
         "Stance",
         "Positions toward people, brands or organizations.",
-        (ENRICH, STANCE),
+        (STANCE,),
         single=True,
         terms="Names",
     ),
@@ -187,13 +187,13 @@ PRESETS: dict[str, Preset] = {
     "personas": Preset(
         "Personas",
         "Typical participants, with needs and pain points.",
-        (ENRICH, PERSONAS),
+        (PERSONAS,),
         single=True,
     ),
     "timeline": Preset(
         "Timeline",
         "Dated events in order.",
-        (ENRICH, TIMELINE),
+        (TIMELINE,),
         single=True,
     ),
     "entities": Preset(
@@ -206,7 +206,7 @@ PRESETS: dict[str, Preset] = {
     "comparison": Preset(
         "Compare two knowledge bases",
         "Shared themes and differences between two sets of documents.",
-        (ENRICH, COMPARISON),
+        (COMPARISON,),
         single=True,
         compares=True,
     ),
@@ -255,11 +255,6 @@ def length_warnings(docs: list[ParsedDocument], steps: tuple[Step, ...], num_ctx
             warnings.append(
                 "These documents are probably too long to summarize in full: " + ", ".join(long_docs)
             )
-    if QUOTES in steps and sum(estimate_tokens(d.markdown) for d in docs) > limit:
-        warnings.append(
-            "The documents together are probably too long for quote mining, "
-            "so some text was likely ignored."
-        )
     return warnings
 
 
@@ -290,11 +285,17 @@ async def _run_step(
         result = await analyze_sentiment(docs, s.llm, aspects=terms, part_tokens=s.part_tokens)
     elif step == CODEBOOK:
         result = await generate_codebook(
-            docs, s.llm, research_question=s.research_question, sweep=True
+            docs,
+            s.llm,
+            research_question=s.research_question,
+            part_tokens=s.part_tokens,
         )
     elif step == INTERPRET:
         result = await interpret_meta_synthesis(
-            docs, s.llm, research_question=s.research_question, sweep=True
+            docs,
+            s.llm,
+            research_question=s.research_question,
+            part_tokens=s.part_tokens,
         )
     elif step == QUOTES:
         result = await mine_quotes(

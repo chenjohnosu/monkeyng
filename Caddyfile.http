@@ -1,0 +1,15 @@
+# Plain HTTP for both pages, used only with docker-compose.http.yml. Logins and documents cross the network unencrypted.
+{
+	admin off
+	auto_https off
+	persist_config off
+	storage file_system /tmp/caddy
+}
+
+http://:3000 {
+	reverse_proxy open-webui:8080
+}
+
+http://:3100 {
+	reverse_proxy monkey-reports:8090
+}
