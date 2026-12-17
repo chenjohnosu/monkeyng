@@ -224,7 +224,7 @@ def render_network_plotly_html(
         margin=dict(l=20, r=20, t=60, b=20),
         paper_bgcolor="#ffffff",
     )
-    return str(fig.to_html(full_html=True, include_plotlyjs="cdn"))
+    return str(fig.to_html(full_html=True, include_plotlyjs=True, config={"displaylogo": False}))
 
 
 def analyze_corpus_network(

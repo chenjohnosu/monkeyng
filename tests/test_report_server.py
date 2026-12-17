@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import io
 import json
+import re
 import zipfile
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import plotly.graph_objects as go
 import pytest
 from aiohttp import ClientResponse, CookieJar
 from aiohttp.test_utils import TestClient, TestServer
@@ -22,7 +25,7 @@ from tests.fakes import FakeLLMProvider
 from tests.fakes.fake_openwebui import FakeOpenWebUI
 from webapp.executor import ExecutorSettings
 from webapp.jobs import Limits
-from webapp.server import REQUEST_HEADER, STORE, Config, create_app
+from webapp.server import REQUEST_HEADER, STORE, Config, create_app, with_built_in_charts
 
 CHANGE = {REQUEST_HEADER: "1"}
 QUICK = {"preset": "quick", "knowledge_ids": ["kb1"]}
@@ -119,7 +122,10 @@ async def test_a_report_with_its_provenance_from_start_to_finish(site: Site) -> 
 
     page = await ann.get("/jobs/1/report")
     report = await _text(page)
-    assert page.headers["Content-Security-Policy"] == "sandbox allow-scripts"
+    assert page.headers["Content-Security-Policy"].startswith("sandbox allow-scripts; default-src 'none'")
+    assert "default-src 'none'" in report, "a downloaded report must not connect anywhere either"
+    assert "Plotly.newPlot" in report
+    assert not re.search(r"src=(&quot;|[\"'])https?:", report)
     assert page.headers["Cache-Control"] == "no-store"
     assert "Interviews: Quick look" in report
     assert "J0001" in report
@@ -295,3 +301,12 @@ async def test_the_private_review_opens_only_for_its_owner(site: Site) -> None:
     assert page.headers["Content-Security-Policy"].startswith("sandbox")
     assert "review" in (await (await ann.get("/api/jobs/1")).json())["files"]
     await _text(await bob.get("/jobs/1/review"), 404)
+
+
+def test_older_reports_get_the_built_in_chart_library() -> None:
+    figure = go.Figure().to_html(include_plotlyjs="cdn")
+    old = f'<iframe srcdoc="{html.escape(figure)}"></iframe><p>text</p>'
+    shown = with_built_in_charts(old)
+    assert "src=&quot;https://cdn.plot.ly" in old and "src=&quot;https://cdn.plot.ly" not in shown
+    assert len(shown) > 1_000_000 and shown.endswith("<p>text</p>") and html.escape(figure[-300:]) in shown
+    assert with_built_in_charts("<p>text</p>") == "<p>text</p>"

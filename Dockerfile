@@ -10,6 +10,7 @@ COPY gateway ./gateway
 COPY scripts ./scripts
 COPY lexicon /app/backend/lexicon
 COPY lexicon ./lexicon
+COPY tests/fixtures/interviews ./examples
 
 RUN pip install --no-cache-dir -c constraints.txt -e .
 

@@ -15,7 +15,7 @@ It is the next generation of [Monkey](https://github.com/chenjohnosu/monkey) and
 person. **Monkey NG is a web application for a small research team**, built on [Open WebUI](https://github.com/open-webui/open-webui) and
 [Ollama](https://ollama.com), and it keeps a record of how every report was made.
 
-**Version 1.01.** See the [changes](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
+**Version 1.03.** See the [changes](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
 
 ## What is different from Monkey
 
@@ -52,9 +52,59 @@ Three reports combine these in one step:
   with the original wording
 - **Provenance**: each report comes with a JSON record of versions, models, settings, prompts, answers and checksums, and a zip of the sources
 - **English and Chinese**: language-aware tokenization, stop words and prompts, including mixed collections
-- **Local inference**: documents and questions stay on your PC; there are no API costs
+- **Local inference**: documents and questions are analyzed on your PC, and there are no API costs; see
+  [Built for research with people](#built-for-research-with-people)
 - **Common formats**: PDF, DOCX, PPTX, HTML, Markdown and plain text
 - **Run by one administrator**: accounts, backups, restore, updates and rollback from the command line
+
+## Built for research with people
+
+Monkey NG was designed with ethics review (IRB) in mind. Interviews and other participant data are analyzed by **language models that run on your own
+PC**. No document, question or report is sent to a cloud AI service.
+
+We audited the code and the settings for anything that could send data out. The project did this itself; it was not an outside audit. For version 1.03:
+
+- Every network call in our own code goes to another part of the system. The only outside address is the link to this repository.
+- The full test suite passes on a machine with no network.
+- A report opened in a browser was recorded making no outside connection. The audit found that charts used to load their drawing library from a
+  website. The library is now part of the report, and the browser is told to block every outside connection.
+
+### Settings that enforce it
+
+| Setting | What it prevents | Where |
+| --- | --- | --- |
+| Models run in Ollama on the PC, reached through the gateway | Text going to a cloud model | `docker-compose.yml`, `setup` |
+| Report pages may not connect anywhere, even after download (Content Security Policy) | A report loading or sending anything | `webapp/pipeline.py` |
+| `ENABLE_COMMUNITY_SHARING=false` | Uploading a chat to Open WebUI's public website | `docker-compose.yml`, `setup` |
+| `ENABLE_VERSION_UPDATE_CHECK=false` | Open WebUI contacting its maker's website for updates | `docker-compose.yml` |
+| `RAG_EMBEDDING_MODEL_AUTO_UPDATE=false`, `RAG_RERANKING_MODEL_AUTO_UPDATE=false` | Looking for newer search models at every start | `docker-compose.yml` |
+| Usage statistics off | Open WebUI's libraries reporting how they are used | Open WebUI's image |
+| Warnings about web search, cloud models, cloud drives, and outside speech, image, document or tool services | Someone turning one on unnoticed | `setup --check` |
+| Sign-up and API keys off; new accounts wait for approval | Unknown people or programs getting in | `docker-compose.yml`, `setup` |
+| Collections private to their owner; sharing only with chosen people | Colleagues seeing data by accident | `setup` |
+| HTTPS for both pages | Others on the network reading the traffic | `Caddyfile` |
+
+### What you still have to do
+
+- **Run `sudo scripts/admin.py setup --check`** after every change, and keep HTTPS on when anyone connects from another computer.
+- **Encrypt the disk**, and keep the backup folder out of folders that sync to a cloud. Backups contain participant data and are not encrypted.
+- **Expect some downloads.** Installing, updating and the first use of some features fetch programs and models. They send no documents.
+- **Know the limit.** An administrator can still turn outside services on, and the containers can reach the internet. If your rules require a hard
+  barrier, block their outgoing traffic.
+- **Get approval.** These measures support an IRB application; they do not replace one.
+
+### Participant data and the development of this software
+
+Cloud AI assistants help write this software, so development has its own rules, in force since December 16, 2026:
+
+- **Made-up interviews only.** Development, tests, demonstrations and screenshots use the invented interviews in
+  [`tests/fixtures/interviews`](tests/fixtures/interviews/).
+- **A proxy instead of access.** When a real report has to be checked, the researcher runs `sudo scripts/admin.py check-report N`. The local model
+  checks it on the PC. The command prints only fixed sentences and numbers, which can be given to a developer or an AI assistant. The quotes go to a
+  private page for the researcher.
+- **Errors without content.** For a failed report, the same command gives only the type of error and the place in the code.
+- **Blocked commands.** On the development PC, the AI assistant's tool refuses commands that would open live containers, reports or backups. This
+  prevents accidents. A separate development computer is the stronger choice.
 
 ## Architecture
 
@@ -93,6 +143,8 @@ Then follow [INSTALL.md](INSTALL.md). It covers the model, accounts, network, da
 > Traffic to the pages is encrypted (HTTPS) unless you turn that off, but the system is meant for an organization's own network, not for the open internet.
 
 ## Getting Started
+
+To try it without your own data, use the knowledge base **Example interviews (made up)**. Every member can read it.
 
 1. Sign in at `https://<pc-name>:3000`.
 2. Under **Workspace → Knowledge**, create a knowledge base and upload your documents.

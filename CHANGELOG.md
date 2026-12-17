@@ -1,5 +1,17 @@
 # Changes
 
+## 1.03 (2026-12-16)
+
+**Fixed: reports with a chart loaded the chart library from a website.** Opening one contacted `cdn.plot.ly`. No document text was sent, but code from
+outside ran next to the chart. The library is now part of the report, and the browser blocks every outside connection. The Reports page shows older
+reports the same way. Copies of older reports that you downloaded still contact the website.
+
+- Open WebUI no longer contacts its maker's website for updates, or looks for newer search models at every start.
+- **New: example interviews for everyone.** `setup` adds the knowledge base "Example interviews (made up)", which every member can read and only
+  administrators can change.
+- README: how the system protects participant data, the settings that enforce it, and the rules for development.
+- INSTALL: what stays behind when a report is deleted, and how to clear it.
+
 ## 1.02 (2026-12-16)
 
 **Fixed: a label could contradict its quote.** Stance could call "it would be the first thing to go" supportive, because the model chose the label

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 import os
+import re
 import shutil
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
@@ -10,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from aiohttp import web
+from plotly.offline import get_plotlyjs
 
 from gateway.client import GatewayClient
 from monkey_core.ports import LLMProvider
@@ -19,7 +22,7 @@ from webapp.executor import ExecutorSettings, LocalExecutor, Progress
 from webapp.jobs import Job, JobStore, LimitError, Limits, NewJob
 from webapp.notes import NoteSync
 from webapp.openwebui_api import Account, OpenWebUIClient, OpenWebUIError, SignInError
-from webapp.pipeline import PRESETS
+from webapp.pipeline import PRESETS, REPORT_POLICY
 from webapp.provenance_view import render_provenance
 from webapp.runner import JobRunner
 from webapp.sessions import LOGIN_COOKIE, SignedInAccounts
@@ -373,14 +376,25 @@ def _finished(request: web.Request, job: Job, kind: str) -> tuple[Path, str]:
     return path, content_type
 
 
+_CHART_LINK = re.compile(r"&lt;script(?:(?!&gt;).)*?https://cdn\.plot\.ly/(?:(?!&gt;).)*?&gt;&lt;/script&gt;")
+
+
+def with_built_in_charts(page: str) -> str:
+    """Reports made before 1.03 fetched the chart library from a website; show them with the built-in one."""
+    if not _CHART_LINK.search(page):
+        return page
+    script = html.escape(f"<script>{get_plotlyjs()}</script>")
+    return _CHART_LINK.sub(lambda _: script, page)
+
+
 async def report(request: web.Request) -> web.StreamResponse:
     """Show a finished report, sandboxed so it cannot act as the signed-in user."""
     _, job = await _job(request)
     path, content_type = _finished(request, job, "report")
     return web.Response(
-        text=path.read_text(encoding="utf-8"),
+        text=with_built_in_charts(path.read_text(encoding="utf-8")),
         content_type=content_type,
-        headers={"Content-Security-Policy": "sandbox allow-scripts"},
+        headers={"Content-Security-Policy": f"sandbox allow-scripts; {REPORT_POLICY}"},
     )
 
 

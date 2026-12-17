@@ -58,6 +58,11 @@ class Step:
     title: str
 
 
+# A report, also a downloaded one, may load or send nothing: the browser blocks every outside connection.
+REPORT_POLICY = (
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
+    "form-action 'none'; base-uri 'none'"
+)
 ENRICH = Step("enrich", "Document summaries")
 NETWORK = Step("network", "Themes and keyword network")
 SENTIMENT = Step("sentiment", "Sentiment")
@@ -536,6 +541,7 @@ def render_report(
     esc = html.escape
     out = [
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+        f'<meta http-equiv="Content-Security-Policy" content="{REPORT_POLICY}">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f"<title>{esc(title)}</title><style>{_STYLE}</style></head><body>",
         f'<img class="logo" src="data:image/jpeg;base64,{_LOGO}" alt="Monkey 4">',

@@ -13,7 +13,9 @@ import json
 import os
 import sys
 import urllib.request
+import uuid
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 Json = dict[str, Any]
@@ -83,6 +85,12 @@ def config_updates(current: Json) -> Json:
     return updates
 
 
+# The example collection that every member can read; nobody but administrators can change it.
+EXAMPLES = Path("/app/monkeyNG/examples")
+EXAMPLES_NAME = "Example interviews (made up)"
+EXAMPLES_ABOUT = "Three invented interviews about a tool library, for trying things out. No real person said any of this."
+
+
 def outside_warnings(current: Json) -> list[str]:
     """Name the settings that may send text to an outside service; never show keys or addresses."""
     found = [what for key, what in OUTSIDE.items() if current.get(key)]
@@ -140,6 +148,7 @@ class Setup:
         await self._filter(owner.id)
         await self._model(model, None, owner.id)
         await self._model(ANALYST_ID, model, owner.id)
+        await self._examples(owner.id)
         self._check_ollama(model)
 
     async def _config(self) -> None:
@@ -237,6 +246,33 @@ class Setup:
             else:
                 await Models.update_model_by_id(model_id, form)
 
+    async def _examples(self, owner: str) -> None:
+        """Add the made-up interviews as a collection that everyone can read and search."""
+        from open_webui.models.access_grants import AccessGrants
+        from open_webui.models.knowledge import KnowledgeForm, Knowledges
+
+        bases = await Knowledges.get_knowledge_bases()
+        found = next((base for base in bases if (base.name, base.description) == (EXAMPLES_NAME, EXAMPLES_ABOUT)), None)
+        held = {file.filename for file in await Knowledges.get_files_by_id(found.id)} if found else set()
+        missing = [path for path in sorted(EXAMPLES.glob("Interview_*.md")) if path.name not in held]
+        grants = [grant.model_dump() for grant in found.access_grants] if found else []
+        shared = grants_with_public(grants)
+        if found and not missing and len(shared) == len(grants):
+            return
+        self.changes.append(f"Knowledge base: {EXAMPLES_NAME}, for everyone to read")
+        self.restart = True  # the running server does not see search entries added by this process
+        if not self.apply:
+            return
+        if found is None:
+            form = KnowledgeForm(name=EXAMPLES_NAME, description=EXAMPLES_ABOUT, access_grants=shared)
+            found = await Knowledges.insert_new_knowledge(owner, form)
+            if found is None:
+                raise InsideError("The example collection could not be added.")
+        else:
+            await AccessGrants.set_access_grants("knowledge", found.id, shared)
+        if missing:
+            await _add_files(found.id, missing, owner)
+
     def _check_ollama(self, model: str) -> None:
         try:
             with urllib.request.urlopen(f"{GATEWAY}/api/tags", timeout=20) as answer:
@@ -246,6 +282,36 @@ class Setup:
             return
         if model not in names:
             self.warnings.append(f"Ollama does not have {model}. In PowerShell: ollama pull {model}")
+
+
+async def _add_files(knowledge_id: str, paths: list[Path], owner: str) -> None:
+    """Store files, index them for search, and put them in a collection, as an upload in the browser does."""
+    from open_webui.internal.db import get_async_db_context
+    from open_webui.models.config import Config
+    from open_webui.models.files import FileForm, Files
+    from open_webui.models.knowledge import Knowledges
+    from open_webui.models.users import Users
+    from open_webui.routers.retrieval import ProcessFileForm, get_ef, process_file
+    from open_webui.storage.provider import Storage
+    from starlette.requests import Request  # type: ignore[import-not-found]
+
+    user = await Users.get_user_by_id(owner)
+    model = get_ef("", (await Config.get_many("rag.embedding_model"))["rag.embedding_model"])
+    if model is None:
+        raise InsideError("The document search model could not be loaded, so the examples were not added.")
+    app = SimpleNamespace(state=SimpleNamespace(ef=model))
+    request = Request({"type": "http", "method": "POST", "path": "/", "query_string": b"", "headers": [], "app": app})
+    for path in paths:
+        file_id = str(uuid.uuid4())
+        with path.open("rb") as handle:
+            content, stored = Storage.upload_file(handle, f"{file_id}_{path.name}", {})
+        meta = {"name": path.name, "content_type": "text/markdown", "size": len(content)}
+        await Files.insert_new_file(owner, FileForm(id=file_id, filename=path.name, path=stored, meta=meta))
+        for collection in (None, knowledge_id):
+            async with get_async_db_context(None) as db:
+                form = ProcessFileForm(file_id=file_id, collection_name=collection)
+                await process_file(request, form, user=user, db=db)
+        await Knowledges.add_file_to_knowledge_by_id(knowledge_id, file_id, owner)
 
 
 async def _find(email: str) -> Any:

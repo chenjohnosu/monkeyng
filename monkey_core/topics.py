@@ -228,7 +228,7 @@ def render_knowledge_map_html(
         yaxis_title="Component 2",
         showlegend=True,
     )
-    return str(fig.to_html(full_html=False, include_plotlyjs="cdn"))
+    return str(fig.to_html(full_html=False, include_plotlyjs=True, config={"displaylogo": False}))
 
 
 def model_topics(

@@ -53,7 +53,7 @@ Commands marked *PowerShell* run in Windows; all others run in WSL, in the proje
    sudo scripts/admin.py setup
    ```
    `setup` turns off sign-up and API keys, connects Open WebUI to the gateway, lets members use knowledge bases and share them with chosen
-   colleagues, and installs the chat tool, the "Analysis Running" message, the link to the report page and the Monkey Analyst model. Other settings
+   colleagues, and installs the chat tool, the "Analysis Running" message, the link to the report page, the Monkey Analyst model and three made-up example interviews. Other settings
    stay as they are. Run it again at any time; `setup --check` only shows what differs.
 8. **Network.** In *PowerShell* as administrator, choose who may connect. List only networks you control, separated by commas:
    ```powershell
@@ -145,6 +145,14 @@ powershell -ExecutionPolicy Bypass -File .\schedule_backup.ps1 -Distro Debian -P
 It runs at 02:00, or as soon as possible afterwards if the PC was off, and only while you are signed in to Windows (a locked screen is fine).
 Results go to `backup.log` in the backup folder. Backups older than 14 days are deleted, but never the newest. A report that someone deletes
 therefore stays in backups for up to 14 days.
+
+**Deleting for good.** Deleting a report removes the report, its provenance and its copies of the documents. One line stays in a log: who deleted it,
+when, and the names of the analysis and knowledge base. Uploaded documents, chats and notes are deleted separately in Open WebUI. Summaries of
+documents are kept for reuse, also after a report is deleted. To clear them when a study ends, while no report is running:
+```bash
+sudo docker exec monkey-reports sh -c 'rm -rf /app/backend/data/monkey_cache/*'
+```
+Then delete the older backups.
 
 ```bash
 sudo scripts/admin.py backup                  # make one now

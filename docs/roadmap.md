@@ -3,8 +3,10 @@
 | Version | Content |
 | --- | --- |
 | **1.00** | Team accounts, chat, queued reports with provenance, quote check, backups and administration on the PC |
-| **1.01** | Current: every analysis reads the full text of every document; codebooks print checked quotes ([changes](../CHANGELOG.md)) |
-| **1.10** | SLURM scaling: run analyses on a cluster instead of the shared GPU |
+| **1.01** | Every analysis reads the full text of every document; codebooks print checked quotes ([changes](../CHANGELOG.md)) |
+| **1.02** | Evidence before labels; a report check that prints only counts |
+| **1.03** | Current: reports load nothing from outside; documentation for research with people |
+| **1.10** | On hold: SLURM scaling: run analyses on a cluster instead of the shared GPU |
 | **1.20** | New cognitive architectures, defined by the researcher |
 
 These are product versions, set by the owner on 2026-12-16. The analysis engine (`monkey-core`) still numbers itself 2.0.0.
