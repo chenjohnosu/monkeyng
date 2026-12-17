@@ -19,17 +19,34 @@ person. **Monkey NG is a web application for a small research team**, built on [
 
 ## Why Monkey NG
 
-**The researcher controls the whole environment.** With a cloud AI service, the provider decides which model answers, can change or retire it in the
-middle of a study, and shows little of what happens in between. With Monkey NG, the model, its settings, the prompts and the software are on your own PC
-and change only when you change them.
+### The problem
 
+Interviews, field notes and ethnographic observations are rich, and slow to work through. Reading and coding dozens of transcripts by hand takes weeks, and it is
+hard to keep every voice in mind at once. AI language models can help with a first pass, but the usual way of using them creates new problems for research:
+
+| Problem | Why it matters in research |
+| --- | --- |
+| **Cloud AI sends participants' words to an outside company** | It may conflict with the consent form, the IRB protocol or a data agreement |
+| **A cloud model can change or disappear** | The second half of a study may be analyzed differently from the first, and the researcher cannot prevent it |
+| **The steps in between are hidden** | It is difficult to explain in a paper or to a reviewer how a finding came about |
+| **Any AI, also a local one, can invent quotes or skip parts of a text** | A convincing result may not be in the data |
+
+Established tools for qualitative analysis are strong at coding by hand. Their AI functions mostly use cloud services, although some now offer local models.
+
+### What Monkey NG does about it
+
+Monkey NG gives researchers AI help with qualitative data **without giving up control of the data, the model or the method**. Everything runs on your own
+PC and changes only when you change it.
+
+- **Private:** interviews are analyzed on your PC and are not sent to a cloud AI service.
 - **Stable:** the model is a file. It stays the same for the whole study unless you replace it.
 - **Traceable:** every report records the exact model, settings, prompts, answers and sources, so a finding can be followed back to the text.
 - **Repeatable later:** archive the model files and the software version with your study. Years later you can restore them and analyze old or new data under
-  the same conditions. Expect consistent results, not identical wording.
-- **Private:** interviews are analyzed on your PC and are not sent to a cloud AI service.
+  the same conditions. Expect comparable results, not identical wording.
+- **Checked:** analyses read documents to the end, and listed quotes are compared with the source text. Any that differ are marked.
 
-Two limits: you can keep and examine how the model was used, but not everything it was trained on, and the interpretation is still yours to make and document.
+It does not replace reading or judgment. Monkey NG suggests and shows its evidence; the interpretation is yours to make and document. You can examine how
+the model was used, but not everything it was trained on.
 
 ## What is different from Monkey
 
