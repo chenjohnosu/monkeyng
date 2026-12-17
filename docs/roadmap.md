@@ -9,7 +9,7 @@
 | **1.04** | Members can work with research documents, and nothing more |
 | **1.05** | Current: archive the model with a study; reports record the version of Ollama |
 | **1.10** | On hold: larger models on a Slurm cluster, chosen per report ([plan](dev/1.10_cluster_plan.md)) |
-| **1.20** | New cognitive architectures, defined by the researcher |
+| **1.20** | Paused: new cognitive architectures, defined by the researcher ([planning note](dev-cogarc.md)) |
 
 These are product versions. Until 1.0x is stable, only fixes are added. The analysis engine (`monkey-core`) still numbers itself 2.0.0.
 For 1.10, the executor is already separate from the queue, and `GATEWAY_SHARED_GPU=false` ends the wait for quiet chat. For 1.20,
